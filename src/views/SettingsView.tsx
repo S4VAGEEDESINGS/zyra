@@ -176,7 +176,7 @@ export function SettingsView() {
   const [pinConfirm, setPinConfirm] = useState("");
   const [pinError, setPinError] = useState<TKey | null>(null);
   const [autostart, setAutostart] = useState(false);
-  const [appVersion, setAppVersion] = useState("2.1.1");
+  const [appVersion, setAppVersion] = useState("2.1.2");
   const updateStatus = useUpdateStore((s) => s.status);
   const updateVersion = useUpdateStore((s) => s.version);
   const updateProgress = useUpdateStore((s) => s.progress);
