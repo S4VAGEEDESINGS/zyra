@@ -844,6 +844,8 @@ const fr: Record<string, string> = {
   "settings.closeToTrayHint": "Quand vous cliquez sur X, ZYRA se cache dans la zone de notification et continue de fonctionner (rappels, sync, projets). Pour quitter complètement, clic droit sur l'icône → Quitter.",
   "tray.backgroundTitle": "ZYRA est toujours en cours d'exécution",
   "tray.backgroundBody": "Réduit dans la zone de notification. Cliquez sur l'icône pour rouvrir ou clic droit → Quitter pour fermer complètement.",
+  "update.notifyTitle": "Mise à jour disponible",
+  "update.notifyBody": "ZYRA v{version} est prête. Ouvrez ZYRA pour l'installer.",
 };
 
 export default fr;

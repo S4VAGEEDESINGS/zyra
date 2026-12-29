@@ -844,6 +844,8 @@ const pt: Record<string, string> = {
   "settings.closeToTrayHint": "Ao clicar no X, o ZYRA oculta-se na bandeja do sistema e continua a funcionar (lembretes, sync, projetos). Para sair completamente, clique direito no ícone da bandeja → Sair.",
   "tray.backgroundTitle": "O ZYRA continua em execução",
   "tray.backgroundBody": "Minimizado para a bandeja do sistema. Clique no ícone para abrir novamente ou clique direito → Sair para fechar.",
+  "update.notifyTitle": "Atualização disponível",
+  "update.notifyBody": "ZYRA v{version} está pronta. Abre o ZYRA para a instalar.",
 };
 
 export default pt;

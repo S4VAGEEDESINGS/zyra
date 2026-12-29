@@ -4,6 +4,9 @@ import {
   installPendingUpdate,
   updaterSupported,
 } from "../lib/updater";
+import { sendNotification } from "../lib/notify";
+import { translate } from "../lib/i18n";
+import { useSettingsStore } from "./settingsStore";
 
 export type UpdateStatus =
   | "idle"
@@ -22,10 +25,14 @@ interface UpdateState {
   progress: number;
   error: string | null;
   dismissed: boolean;
+  lastCheckedAt: number | null;
   check: (silent?: boolean) => Promise<void>;
+  checkAuto: (minIntervalMs?: number) => Promise<void>;
   install: () => Promise<void>;
   dismiss: () => void;
 }
+
+let lastNotifiedVersion: string | null = null;
 
 export const useUpdateStore = create<UpdateState>((set, get) => ({
   status: "idle",
@@ -34,6 +41,7 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
   progress: 0,
   error: null,
   dismissed: false,
+  lastCheckedAt: null,
 
   async check(silent = false) {
     const current = get().status;
@@ -47,25 +55,58 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     set({ status: "checking", error: null });
     try {
       const info = await checkForUpdate();
+      const now = Date.now();
       if (info) {
+        const sameVersion = get().version === info.version;
+        const wasDismissed = get().dismissed && sameVersion;
         set({
           status: "available",
           version: info.version,
           notes: info.body ?? null,
-          dismissed: false,
+          dismissed: wasDismissed,
           error: null,
+          lastCheckedAt: now,
         });
+        // If the app is in the background (tray/minimized), notify the user.
+        const settings = useSettingsStore.getState().settings;
+        const inBackground =
+          typeof document !== "undefined" &&
+          (document.visibilityState === "hidden" ||
+            (typeof document.hasFocus === "function" && !document.hasFocus()));
+        if (inBackground && settings.notifications && lastNotifiedVersion !== info.version) {
+          lastNotifiedVersion = info.version;
+          void sendNotification(
+            translate(settings.language, "update.notifyTitle"),
+            translate(settings.language, "update.notifyBody", { version: info.version }),
+          );
+        }
       } else {
-        set({ status: "up-to-date", version: null, notes: null, error: null });
+        set({
+          status: "up-to-date",
+          version: null,
+          notes: null,
+          error: null,
+          lastCheckedAt: now,
+        });
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       set(
         silent
-          ? { status: "idle", error: message }
-          : { status: "error", error: message },
+          ? { status: "idle", error: message, lastCheckedAt: Date.now() }
+          : { status: "error", error: message, lastCheckedAt: Date.now() },
       );
     }
+  },
+
+  async checkAuto(minIntervalMs = 60000) {
+    const st = get();
+    if (st.status === "checking" || st.status === "downloading" || st.status === "installing") {
+      return;
+    }
+    if (st.status === "available" && !st.dismissed) return;
+    if (st.lastCheckedAt && Date.now() - st.lastCheckedAt < minIntervalMs) return;
+    await get().check(true);
   },
 
   async install() {

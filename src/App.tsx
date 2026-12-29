@@ -180,11 +180,40 @@ export default function App() {
           .catch((err) => console.warn("close-to-tray listener failed", err));
       }
 
+      // Automatic update checks: on start, periodically, and whenever the
+      // window becomes visible/focused again (e.g. after tray or tray icon).
+      const triggerAutoUpdateCheck = () => {
+        if (!disposed) void useUpdateStore.getState().checkAuto(60000);
+      };
+      window.setTimeout(() => {
+        if (!disposed) void useUpdateStore.getState().checkAuto(0);
+      }, 3500);
+      const updateInterval = window.setInterval(triggerAutoUpdateCheck, 5 * 60 * 1000);
+      cleanups.push(() => window.clearInterval(updateInterval));
+      const onWindowFocus = () => triggerAutoUpdateCheck();
+      const onVisibility = () => {
+        if (document.visibilityState === "visible") triggerAutoUpdateCheck();
+      };
+      window.addEventListener("focus", onWindowFocus);
+      document.addEventListener("visibilitychange", onVisibility);
+      cleanups.push(() => window.removeEventListener("focus", onWindowFocus));
+      cleanups.push(() => document.removeEventListener("visibilitychange", onVisibility));
+      if (isTauri()) {
+        import("@tauri-apps/api/window")
+          .then(({ getCurrentWindow }) =>
+            getCurrentWindow().onFocusChanged(({ payload }) => {
+              if (payload) triggerAutoUpdateCheck();
+            }),
+          )
+          .then((unlisten) => {
+            if (disposed) unlisten();
+            else cleanups.push(unlisten);
+          })
+          .catch((err) => console.warn("update focus listener failed", err));
+      }
+
       if (!disposed) {
         setBooted(true);
-        window.setTimeout(() => {
-          if (!disposed) void useUpdateStore.getState().check(true);
-        }, 3500);
       }
     };
     void boot();
