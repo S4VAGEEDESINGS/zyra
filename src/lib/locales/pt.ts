@@ -826,6 +826,12 @@ const pt: Record<string, string> = {
   "update.error": "Falha ao procurar atualização",
   "update.unconfigured": "As atualizações não estão configuradas nesta versão",
   "update.currentVersion": "Versão atual",
+  "projects.membersList": "Membros do projeto",
+  "projects.viewMembers": "Ver membros e quem está online",
+  "projects.onlineStatus": "Online",
+  "projects.offlineStatus": "Offline",
+  "projects.you": "Você",
+  "projects.pendingInvite": "Convite pendente",
 };
 
 export default pt;

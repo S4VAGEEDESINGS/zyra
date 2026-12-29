@@ -826,6 +826,12 @@ const de: Record<string, string> = {
   "update.error": "Update-Suche fehlgeschlagen",
   "update.unconfigured": "Updates sind in diesem Build nicht konfiguriert",
   "update.currentVersion": "Aktuelle Version",
+  "projects.membersList": "Projektmitglieder",
+  "projects.viewMembers": "Mitglieder und Online-Status anzeigen",
+  "projects.onlineStatus": "Online",
+  "projects.offlineStatus": "Offline",
+  "projects.you": "Du",
+  "projects.pendingInvite": "Einladung ausstehend",
 };
 
 export default de;

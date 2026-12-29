@@ -826,6 +826,12 @@ const fr: Record<string, string> = {
   "update.error": "Échec de la recherche de mise à jour",
   "update.unconfigured": "Les mises à jour ne sont pas configurées dans cette version",
   "update.currentVersion": "Version actuelle",
+  "projects.membersList": "Membres du projet",
+  "projects.viewMembers": "Voir les membres et qui est en ligne",
+  "projects.onlineStatus": "En ligne",
+  "projects.offlineStatus": "Hors ligne",
+  "projects.you": "Vous",
+  "projects.pendingInvite": "Invitation en attente",
 };
 
 export default fr;

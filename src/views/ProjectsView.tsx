@@ -15,6 +15,7 @@ import {
   StickyNote,
   CheckCircle2,
   X,
+  ChevronDown,
 } from "lucide-react";
 import type {
   Note,
@@ -512,10 +513,10 @@ function ProjectWorkspace({
   const toast = useUiStore((s) => s.toast);
   const presenceMap = useCollabStore((s) => s.presence);
   const [shareOpen, setShareOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
 
   const activeId = project?.id ?? doc?.id ?? "";
   const peers = presenceMap[activeId] ?? [];
-  const onlineEmails = new Set(peers.map((p) => p.email.toLowerCase()));
 
   useEffect(() => {
     let cancelled = false;
@@ -616,6 +617,52 @@ function ProjectWorkspace({
   const members = doc ? doc.members.filter((m) => m.status === "accepted") : [];
   const ownerInitial = (doc?.ownerName || project?.name || "Z").slice(0, 1).toUpperCase();
 
+  const selfEmail = session?.email.toLowerCase() ?? "";
+  const othersOnline = peers.filter((p) => p.email.toLowerCase() !== selfEmail);
+  interface MemberRow {
+    key: string;
+    name: string;
+    email: string;
+    role: "owner" | "editor" | "viewer";
+    status: "accepted" | "pending";
+    online: boolean;
+    isSelf: boolean;
+  }
+  const memberRows: MemberRow[] = [];
+  if (doc) {
+    const ownerEmail = doc.ownerEmail.toLowerCase();
+    const ownerIsSelf =
+      !!session &&
+      (session.userId === doc.ownerId || session.email.toLowerCase() === ownerEmail);
+    memberRows.push({
+      key: "owner",
+      name: doc.ownerName || ownerEmail,
+      email: doc.ownerEmail,
+      role: "owner",
+      status: "accepted",
+      online:
+        ownerIsSelf ||
+        othersOnline.some((p) => p.email.toLowerCase() === ownerEmail),
+      isSelf: ownerIsSelf,
+    });
+    for (const m of doc.members) {
+      const em = m.email.toLowerCase();
+      const self = selfEmail === em;
+      memberRows.push({
+        key: m.id,
+        name: em,
+        email: m.email,
+        role: m.role,
+        status: m.status,
+        online:
+          m.status === "accepted" &&
+          (self || othersOnline.some((p) => p.email.toLowerCase() === em)),
+        isSelf: self,
+      });
+    }
+  }
+  const totalOnline = memberRows.filter((r) => r.online).length;
+
   return (
     <div className="animate-fade-in flex h-full min-h-0 flex-col">
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -644,35 +691,171 @@ function ProjectWorkspace({
 
         {doc && (
           <div className="flex items-center gap-1.5">
-            <div className="flex -space-x-2">
-              <span
-                title={`${doc.ownerName}${onlineEmails.has(doc.ownerEmail.toLowerCase()) ? " · online" : ""}`}
-                className="relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-base bg-accent/20 text-[10px] font-semibold text-accent"
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMembersOpen((o) => !o)}
+                title={t("projects.viewMembers")}
+                aria-expanded={membersOpen}
+                className="flex items-center gap-1.5 rounded-full border border-transparent p-1 pr-1.5 transition hover:border-white/[0.1] hover:bg-white/[0.06]"
               >
-                {ownerInitial}
-                {onlineEmails.has(doc.ownerEmail.toLowerCase()) && (
-                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[rgb(var(--c-surface))] bg-emerald-400" />
-                )}
-              </span>
-              {members.slice(0, 4).map((m) => (
-                <span
-                  key={m.id}
-                  title={`${m.email}${onlineEmails.has(m.email.toLowerCase()) ? " · online" : ""}`}
-                  className="relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-base border border-white/[0.07] bg-white/[0.055] text-[10px] font-semibold text-muted"
-                >
-                  {m.email.slice(0, 1).toUpperCase()}
-                  {onlineEmails.has(m.email.toLowerCase()) && (
-                    <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[rgb(var(--c-surface))] bg-emerald-400" />
+                <div className="flex -space-x-2">
+                  <span
+                    title={doc.ownerName}
+                    className="relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-base bg-accent/20 text-[10px] font-semibold text-accent"
+                  >
+                    {ownerInitial}
+                    {memberRows[0]?.online && (
+                      <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[rgb(var(--c-surface))] bg-emerald-400 shadow-[0_0_6px_#34d399]" />
+                    )}
+                  </span>
+                  {members.slice(0, 4).map((m) => {
+                    const row = memberRows.find((r) => r.key === m.id);
+                    return (
+                      <span
+                        key={m.id}
+                        title={m.email}
+                        className="relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-base border border-white/[0.07] bg-white/[0.055] text-[10px] font-semibold text-muted"
+                      >
+                        {m.email.slice(0, 1).toUpperCase()}
+                        {row?.online && (
+                          <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[rgb(var(--c-surface))] bg-emerald-400 shadow-[0_0_6px_#34d399]" />
+                        )}
+                      </span>
+                    );
+                  })}
+                  {doc.members.length > 4 && (
+                    <span className="relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-base bg-white/[0.09] text-[10px] font-semibold text-muted">
+                      +{doc.members.length - 4}
+                    </span>
                   )}
-                </span>
-              ))}
+                </div>
+                {totalOnline > 0 && (
+                  <span className="flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-medium text-emerald-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                    {t("projects.online", { count: totalOnline })}
+                  </span>
+                )}
+                <ChevronDown
+                  size={14}
+                  className={`text-muted transition ${membersOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {membersOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setMembersOpen(false)}
+                  />
+                  <div className="glass-strong absolute right-0 top-full z-40 mt-2 w-[300px] origin-top-right animate-scale-in overflow-hidden rounded-[18px] p-3">
+                    <div className="mb-2 flex items-center justify-between px-1">
+                      <p className="flex items-center gap-1.5 text-xs font-semibold tracking-tight">
+                        <Users size={13} className="text-accent" />{" "}
+                        {t("projects.membersList")}
+                      </p>
+                      <span className="chip !px-2 !py-0">
+                        {memberRows.length} ·{" "}
+                        <span className="text-emerald-400">
+                          {t("projects.online", { count: totalOnline })}
+                        </span>
+                      </span>
+                    </div>
+                    <div className="max-h-72 space-y-0.5 overflow-y-auto">
+                      {memberRows.map((row) => (
+                        <div
+                          key={row.key}
+                          className="flex items-center gap-2.5 rounded-[11px] px-2 py-2 transition hover:bg-white/[0.05]"
+                        >
+                          <span
+                            className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold uppercase"
+                            style={{
+                              backgroundColor:
+                                row.role === "owner"
+                                  ? "rgb(var(--c-accent) / 0.18)"
+                                  : "rgb(255 255 255 / 0.08)",
+                              color:
+                                row.role === "owner"
+                                  ? "rgb(var(--c-accent))"
+                                  : "rgb(var(--c-muted))",
+                            }}
+                          >
+                            {(row.name || row.email).slice(0, 1)}
+                            {row.status === "accepted" && (
+                              <span
+                                className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[rgb(var(--c-surface))] ${
+                                  row.online
+                                    ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
+                                    : "bg-slate-500"
+                                }`}
+                              />
+                            )}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="flex items-center gap-1.5 truncate text-xs font-medium">
+                              <span className="truncate">{row.name}</span>
+                              {row.isSelf && (
+                                <span className="shrink-0 rounded-full bg-accent/15 px-1.5 py-0.5 text-[9px] font-medium text-accent">
+                                  {t("projects.you")}
+                                </span>
+                              )}
+                            </p>
+                            <p className="truncate text-[10px] text-muted">{row.email}</p>
+                          </div>
+                          <div className="flex shrink-0 flex-col items-end gap-0.5">
+                            <span
+                              className={`flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-medium ${
+                                row.role === "owner"
+                                  ? "bg-accent/15 text-accent"
+                                  : row.role === "editor"
+                                    ? "bg-sky-500/15 text-sky-400"
+                                    : "bg-amber-500/15 text-amber-400"
+                              }`}
+                            >
+                              {row.role === "owner" ? (
+                                <Crown size={9} />
+                              ) : row.role === "editor" ? (
+                                <Users size={9} />
+                              ) : (
+                                <Eye size={9} />
+                              )}
+                              {t(
+                                row.role === "owner"
+                                  ? "projects.owner"
+                                  : row.role === "editor"
+                                    ? "projects.roleEditor"
+                                    : "projects.roleViewer",
+                              )}
+                            </span>
+                            {row.status === "pending" ? (
+                              <span className="text-[9px] font-medium text-amber-400">
+                                {t("projects.pendingInvite")}
+                              </span>
+                            ) : (
+                              <span
+                                className={`flex items-center gap-1 text-[9px] font-medium ${
+                                  row.online ? "text-emerald-400" : "text-muted/70"
+                                }`}
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    row.online ? "bg-emerald-400" : "bg-slate-500"
+                                  }`}
+                                />
+                                {row.online
+                                  ? t("projects.onlineStatus")
+                                  : t("projects.offlineStatus")}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
-            {peers.length > 0 && (
-              <span className="flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-medium text-emerald-400">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-                {t("projects.online", { count: peers.length })}
-              </span>
-            )}
+
             <span
               className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ${
                 isOwner
