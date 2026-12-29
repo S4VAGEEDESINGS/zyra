@@ -748,7 +748,10 @@ function ProjectWorkspace({
                     className="fixed inset-0 z-30"
                     onClick={() => setMembersOpen(false)}
                   />
-                  <div className="glass-strong absolute right-0 top-full z-40 mt-2 w-[300px] origin-top-right animate-scale-in overflow-hidden rounded-[18px] p-3">
+                  <div
+                    className="absolute right-0 top-full z-40 mt-2 w-[300px] origin-top-right animate-scale-in overflow-hidden rounded-[18px] border border-white/[0.14] p-3 shadow-[0_30px_80px_-24px_rgb(0_0_0/0.95),inset_0_1px_0_rgb(255_255_255/0.08)]"
+                    style={{ backgroundColor: "rgb(var(--c-elevated))" }}
+                  >
                     <div className="mb-2 flex items-center justify-between px-1">
                       <p className="flex items-center gap-1.5 text-xs font-semibold tracking-tight">
                         <Users size={13} className="text-accent" />{" "}
