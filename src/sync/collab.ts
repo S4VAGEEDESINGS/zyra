@@ -24,6 +24,7 @@ export class CollabError extends Error {
 export interface CollabProvider {
   kind: "local" | "supabase";
   listDocs: () => Promise<SharedProjectDoc[]>;
+  fetchDoc: (projectId: string) => Promise<SharedProjectDoc | null>;
   saveDoc: (doc: SharedProjectDoc) => Promise<void>;
   deleteDoc: (projectId: string) => Promise<void>;
   watchPresence: (
@@ -31,6 +32,48 @@ export interface CollabProvider {
     me: PresencePeer,
     onPeers: (peers: PresencePeer[]) => void,
   ) => Promise<() => void>;
+  subscribeDocChanges: (projectId: string, onChange: () => void) => Promise<() => void>;
+  subscribeInvites: (email: string, onChange: () => void) => Promise<() => void>;
+  notifyInvite: (email: string) => Promise<void>;
+}
+
+function docChannelName(projectId: string): string {
+  return `zyra-collab:${projectId}`;
+}
+
+function inboxChannelName(email: string): string {
+  return `zyra-inbox:${encodeURIComponent(email.trim().toLowerCase())}`;
+}
+
+function postLocalBroadcast(name: string): void {
+  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") return;
+  try {
+    const bc = new BroadcastChannel(name);
+    bc.postMessage({ t: Date.now() });
+    bc.close();
+  } catch {
+    /* ignore */
+  }
+}
+
+function localChannelSubscription(name: string, onChange: () => void): () => void {
+  if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {
+    return () => {};
+  }
+  let bc: BroadcastChannel | null = null;
+  try {
+    bc = new BroadcastChannel(name);
+    bc.onmessage = () => onChange();
+  } catch {
+    bc = null;
+  }
+  return () => {
+    try {
+      bc?.close();
+    } catch {
+      /* ignore */
+    }
+  };
 }
 
 const DOCS_KEY = "stub:collab:docs";
@@ -96,6 +139,11 @@ export class LocalStubCollabProvider implements CollabProvider {
     );
   }
 
+  async fetchDoc(projectId: string): Promise<SharedProjectDoc | null> {
+    const docs = await this.readDocs();
+    return docs[projectId] ?? null;
+  }
+
   async saveDoc(doc: SharedProjectDoc): Promise<void> {
     const session = getActiveSession();
     if (!session) throw new CollabError("no_session");
@@ -108,6 +156,19 @@ export class LocalStubCollabProvider implements CollabProvider {
     }
     docs[doc.id] = doc;
     await this.writeDocs(docs);
+    postLocalBroadcast(docChannelName(doc.id));
+  }
+
+  async subscribeDocChanges(projectId: string, onChange: () => void): Promise<() => void> {
+    return localChannelSubscription(docChannelName(projectId), onChange);
+  }
+
+  async subscribeInvites(email: string, onChange: () => void): Promise<() => void> {
+    return localChannelSubscription(inboxChannelName(email), onChange);
+  }
+
+  async notifyInvite(email: string): Promise<void> {
+    postLocalBroadcast(inboxChannelName(email));
   }
 
   async deleteDoc(projectId: string): Promise<void> {

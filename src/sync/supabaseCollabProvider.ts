@@ -23,6 +23,11 @@ interface CollabChannel {
   subscribe: (cb?: (status: string) => void) => CollabChannel;
   track: (payload: Record<string, unknown>) => Promise<unknown>;
   presenceState: () => Record<string, unknown[]>;
+  send?: (args: {
+    type: "broadcast";
+    event: string;
+    payload: Record<string, unknown>;
+  }) => Promise<unknown> | unknown;
 }
 
 interface QueryResult<T> {
@@ -66,6 +71,8 @@ function mapError(message: string): CollabError {
 export class SupabaseCollabProvider implements CollabProvider {
   kind = "supabase" as const;
   private clientPromise: Promise<CollabClient> | null = null;
+  private docChannels = new Map<string, CollabChannel>();
+  private inboxChannel: CollabChannel | null = null;
 
   constructor(
     private readonly url: string,
@@ -90,6 +97,26 @@ export class SupabaseCollabProvider implements CollabProvider {
     return (data ?? []).map((row) => row.doc);
   }
 
+  async fetchDoc(projectId: string): Promise<SharedProjectDoc | null> {
+    const client = await this.client();
+    const { data, error } = await client
+      .from("shared_projects")
+      .select<SharedRow[]>("*")
+      .eq("id", projectId);
+    if (error) throw mapError(error.message);
+    return data?.[0]?.doc ?? null;
+  }
+
+  private async broadcastDocChanged(projectId: string): Promise<void> {
+    const channel = this.docChannels.get(projectId);
+    if (!channel || typeof channel.send !== "function") return;
+    try {
+      await channel.send({ type: "broadcast", event: "doc-changed", payload: {} });
+    } catch {
+      /* polling fallback will catch up */
+    }
+  }
+
   async saveDoc(doc: SharedProjectDoc): Promise<void> {
     const client = await this.client();
     const { data } = await client.auth.getSession();
@@ -111,6 +138,7 @@ export class SupabaseCollabProvider implements CollabProvider {
         .update({ doc, updated_at: now })
         .eq("id", doc.id);
       if (error) throw mapError(error.message);
+      await this.broadcastDocChanged(doc.id);
       return;
     }
 
@@ -122,12 +150,120 @@ export class SupabaseCollabProvider implements CollabProvider {
       updated_at: now,
     });
     if (error) throw mapError(error.message);
+    await this.broadcastDocChanged(doc.id);
   }
 
   async deleteDoc(projectId: string): Promise<void> {
     const client = await this.client();
     const { error } = await client.from("shared_projects").delete().eq("id", projectId);
     if (error) throw mapError(error.message);
+    await this.broadcastDocChanged(projectId);
+  }
+
+  async subscribeDocChanges(projectId: string, onChange: () => void): Promise<() => void> {
+    const client = await this.client();
+    const previous = this.docChannels.get(projectId);
+    if (previous) {
+      this.docChannels.delete(projectId);
+      try {
+        await client.removeChannel(previous);
+      } catch {
+        /* ignore */
+      }
+    }
+    const channel = client.channel(`zyra-collab:${projectId}`, {
+      config: { broadcast: { self: false } },
+    });
+    channel.on("broadcast", { event: "doc-changed" }, () => onChange());
+    channel.subscribe();
+    this.docChannels.set(projectId, channel);
+    return () => {
+      if (this.docChannels.get(projectId) === channel) {
+        this.docChannels.delete(projectId);
+      }
+      try {
+        void client.removeChannel(channel);
+      } catch {
+        /* ignore */
+      }
+    };
+  }
+
+  private async sendBroadcast(
+    channelName: string,
+    event: string,
+    payload: Record<string, unknown>,
+  ): Promise<void> {
+    const client = await this.client();
+    const channel = client.channel(channelName, {
+      config: { broadcast: { self: false } },
+    });
+    await new Promise<void>((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (!done) {
+          done = true;
+          resolve();
+        }
+      };
+      try {
+        channel.subscribe((status) => {
+          if (status === "SUBSCRIBED" || status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            finish();
+          }
+        });
+      } catch {
+        finish();
+      }
+      setTimeout(finish, 2500);
+    });
+    try {
+      if (typeof channel.send === "function") {
+        await channel.send({ type: "broadcast", event, payload });
+      }
+    } catch {
+      /* ignore */
+    }
+    setTimeout(() => {
+      try {
+        void client.removeChannel(channel);
+      } catch {
+        /* ignore */
+      }
+    }, 1500);
+  }
+
+  async notifyInvite(email: string): Promise<void> {
+    const normalized = email.trim().toLowerCase();
+    await this.sendBroadcast(`zyra-inbox:${encodeURIComponent(normalized)}`, "invite", {});
+  }
+
+  async subscribeInvites(email: string, onChange: () => void): Promise<() => void> {
+    const client = await this.client();
+    const previous = this.inboxChannel;
+    if (previous) {
+      this.inboxChannel = null;
+      try {
+        await client.removeChannel(previous);
+      } catch {
+        /* ignore */
+      }
+    }
+    const channel = client.channel(
+      `zyra-inbox:${encodeURIComponent(email.trim().toLowerCase())}`,
+      { config: { broadcast: { self: false } } },
+    );
+    channel.on("broadcast", { event: "invite" }, () => onChange());
+    channel.subscribe();
+    this.inboxChannel = channel;
+    return () => {
+      if (this.inboxChannel === channel) this.inboxChannel = null;
+      try {
+        void client.removeChannel(channel);
+      } catch {
+        /* ignore */
+      }
+    };
   }
 
   async watchPresence(

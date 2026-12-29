@@ -110,7 +110,7 @@ export function ProjectsView() {
       if (session && document.visibilityState === "visible") {
         void useCollabStore.getState().load();
       }
-    }, 12000);
+    }, 6000);
     return () => {
       window.removeEventListener("focus", onFocus);
       window.clearInterval(interval);

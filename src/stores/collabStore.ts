@@ -86,6 +86,96 @@ async function notifyNewInvites(docs: SharedProjectDoc[]): Promise<void> {
   if (changed) await repo.setMeta("notif:seenInvites", JSON.stringify([...seenSet]));
 }
 
+const docSubs = new Map<string, () => void>();
+let inboxUnsub: (() => void) | null = null;
+let inboxEmail: string | null = null;
+
+async function refreshDoc(projectId: string): Promise<void> {
+  try {
+    const fresh = await getCollabProvider().fetchDoc(projectId);
+    const current = useCollabStore.getState().docs.find((d) => d.id === projectId);
+    if (!fresh) {
+      if (current) {
+        dropDocSubscription(projectId);
+        useCollabStore.setState({
+          docs: useCollabStore.getState().docs.filter((d) => d.id !== projectId),
+        });
+      }
+      return;
+    }
+    if (current && current.updatedAt === fresh.updatedAt) return;
+    const docs = upsertDoc(useCollabStore.getState().docs, fresh);
+    useCollabStore.setState({ docs });
+    void notifyNewInvites([fresh]);
+  } catch {
+    /* polling fallback will catch up */
+  }
+}
+
+async function ensureDocSubscription(projectId: string): Promise<void> {
+  if (docSubs.has(projectId)) return;
+  try {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const unsub = await getCollabProvider().subscribeDocChanges(projectId, () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        void refreshDoc(projectId);
+      }, 60);
+    });
+    docSubs.set(projectId, () => {
+      if (timer !== null) clearTimeout(timer);
+      unsub();
+    });
+  } catch {
+    /* polling fallback will catch up */
+  }
+}
+
+function dropDocSubscription(projectId: string): void {
+  const cleanup = docSubs.get(projectId);
+  if (cleanup) {
+    docSubs.delete(projectId);
+    try {
+      cleanup();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+async function syncSubscriptions(docs: SharedProjectDoc[]): Promise<void> {
+  const session = getActiveSession();
+  if (!session) {
+    for (const cleanup of docSubs.values()) cleanup();
+    docSubs.clear();
+    if (inboxUnsub) {
+      inboxUnsub();
+      inboxUnsub = null;
+      inboxEmail = null;
+    }
+    return;
+  }
+  const email = session.email.toLowerCase();
+  if (inboxEmail !== email || !inboxUnsub) {
+    if (inboxUnsub) inboxUnsub();
+    inboxUnsub = null;
+    try {
+      inboxUnsub = await getCollabProvider().subscribeInvites(email, () => {
+        void useCollabStore.getState().load();
+      });
+      inboxEmail = email;
+    } catch {
+      inboxEmail = null;
+    }
+  }
+  const ids = new Set(docs.map((d) => d.id));
+  for (const [id] of [...docSubs.entries()]) {
+    if (!ids.has(id)) dropDocSubscription(id);
+  }
+  for (const doc of docs) await ensureDocSubscription(doc.id);
+}
+
 export const useCollabStore = create<CollabState>((set, get) => ({
   docs: [],
   presence: {},
@@ -117,9 +207,15 @@ export const useCollabStore = create<CollabState>((set, get) => ({
   async load() {
     set({ loading: true });
     try {
+      if (!getActiveSession()) {
+        set({ docs: [], loaded: true, loading: false });
+        await syncSubscriptions([]);
+        return;
+      }
       const docs = await getCollabProvider().listDocs();
       set({ docs, loaded: true, loading: false });
       await notifyNewInvites(docs);
+      await syncSubscriptions(docs);
     } catch (err) {
       console.warn("Collab load failed", err);
       set({ loading: false, loaded: true });
@@ -164,6 +260,12 @@ export const useCollabStore = create<CollabState>((set, get) => ({
     doc = { ...doc, members: [...doc.members, member] };
     await getCollabProvider().saveDoc(doc);
     set({ docs: upsertDoc(get().docs, doc) });
+    await ensureDocSubscription(project.id);
+    try {
+      await getCollabProvider().notifyInvite(email);
+    } catch {
+      /* invite still persisted; the other user will see it on next load */
+    }
   },
 
   async removeMember(projectId, memberId) {
@@ -219,7 +321,8 @@ export const useCollabStore = create<CollabState>((set, get) => ({
       updatedAt: nowISO(),
     };
     await getCollabProvider().saveDoc(next);
-    set({ docs: upsertDoc(get().docs, next) });
+    set({ docs: get().docs.filter((d) => d.id !== projectId) });
+    dropDocSubscription(projectId);
   },
 
   async syncOwned(project, cards) {
@@ -252,5 +355,6 @@ export const useCollabStore = create<CollabState>((set, get) => ({
   async removeSharedDoc(projectId) {
     await getCollabProvider().deleteDoc(projectId);
     set({ docs: get().docs.filter((d) => d.id !== projectId) });
+    dropDocSubscription(projectId);
   },
 }));
