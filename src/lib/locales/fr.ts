@@ -832,6 +832,14 @@ const fr: Record<string, string> = {
   "projects.offlineStatus": "Hors ligne",
   "projects.you": "Vous",
   "projects.pendingInvite": "Invitation en attente",
+  "settings.testSound": "Tester le son",
+  "settings.testNotification": "Tester la notification",
+  "settings.testSoundHint": "Les sons sont désactivés. Activez Sons pour entendre les notifications.",
+  "settings.notificationsDisabledHint": "Les notifications sont désactivées. Activez d'abord Notifications.",
+  "settings.notificationsHint": "Les rappels, événements du calendrier, sessions de concentration et tâches terminées vous avertissent avec un son si Sons est activé.",
+  "settings.testNotificationTitle": "Notification de test ZYRA",
+  "settings.testNotificationBody": "Si vous voyez et entendez ceci, les notifications fonctionnent.",
+  "settings.testSent": "Notification de test envoyée",
 };
 
 export default fr;

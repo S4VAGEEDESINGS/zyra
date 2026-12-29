@@ -37,39 +37,98 @@ export async function requestNotificationPermission(): Promise<void> {
   }
 }
 
-export function playChime(kind: "success" | "focus" | "reminder" = "reminder"): void {
+let sharedCtx: AudioContext | null = null;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === "undefined") return null;
+  if (sharedCtx) return sharedCtx;
   try {
     const Ctx =
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
+    if (!Ctx) return null;
+    sharedCtx = new Ctx();
+  } catch {
+    return null;
+  }
+  return sharedCtx;
+}
+
+function resumeAudio(): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  if (ctx.state === "suspended") {
+    void ctx.resume().catch(() => undefined);
+  }
+}
+
+/**
+ * Must be called on app start: creates the shared AudioContext and registers
+ * one-shot user-gesture listeners so Chromium/WebView2 autoplay policy lets
+ * us play chimes later (e.g. from timers or reminders without a recent click).
+ */
+export function unlockAudio(): void {
+  const ctx = getAudioContext();
+  if (!ctx || typeof window === "undefined") return;
+  resumeAudio();
+  const handler = () => {
+    resumeAudio();
+    // Play a near-silent pulse inside the gesture to fully unlock audio output.
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      gain.gain.value = 0.0001;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.02);
+    } catch {
+      /* ignore */
+    }
+  };
+  window.addEventListener("pointerdown", handler, { capture: true, passive: true });
+  window.addEventListener("keydown", handler, { capture: true });
+}
+
+export async function playChime(
+  kind: "success" | "focus" | "reminder" = "reminder",
+): Promise<void> {
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    if (ctx.state === "suspended") {
+      try {
+        await ctx.resume();
+      } catch {
+        /* ignore */
+      }
+    }
     const notes =
       kind === "success"
         ? [523.25, 659.25, 783.99]
         : kind === "focus"
           ? [440, 554.37, 659.25, 880]
           : [880, 880];
+    const volume = kind === "success" ? 0.13 : 0.16;
     notes.forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = kind === "focus" ? "triangle" : "sine";
       osc.frequency.value = freq;
-      const t0 = ctx.currentTime + i * (kind === "focus" ? 0.18 : 0.11);
+      const t0 = ctx.currentTime + 0.02 + i * (kind === "focus" ? 0.18 : 0.11);
       gain.gain.setValueAtTime(0.0001, t0);
-      gain.gain.exponentialRampToValueAtTime(kind === "success" ? 0.1 : 0.11, t0 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(volume, t0 + 0.03);
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
       osc.connect(gain);
       gain.connect(ctx.destination);
       osc.start(t0);
       osc.stop(t0 + 0.46);
     });
-    window.setTimeout(() => void ctx.close(), notes.length * 260 + 700);
   } catch {
     /* ignore */
   }
 }
 
 export function playBeep(): void {
-  playChime("reminder");
+  void playChime("reminder");
 }

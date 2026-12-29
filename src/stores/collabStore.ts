@@ -14,6 +14,7 @@ import { newId } from "../lib/ids";
 import { nowISO } from "../lib/date";
 import { repo } from "../lib/repo";
 import { translate } from "../lib/i18n";
+import { playChime } from "../lib/notify";
 import { useSettingsStore } from "./settingsStore";
 import { pushNotification } from "./notificationStore";
 
@@ -83,7 +84,10 @@ async function notifyNewInvites(docs: SharedProjectDoc[]): Promise<void> {
     seenSet.add(doc.id);
     changed = true;
   }
-  if (changed) await repo.setMeta("notif:seenInvites", JSON.stringify([...seenSet]));
+  if (changed) {
+    await repo.setMeta("notif:seenInvites", JSON.stringify([...seenSet]));
+    if (useSettingsStore.getState().settings.soundsEnabled) void playChime("reminder");
+  }
 }
 
 const docSubs = new Map<string, () => void>();

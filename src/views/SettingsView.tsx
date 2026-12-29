@@ -28,6 +28,8 @@ import {
   RefreshCw,
   Download as DownloadIcon,
   Rocket,
+  Volume2,
+  BellRing,
 } from "lucide-react";
 import { useUpdateStore } from "../stores/updateStore";
 import { isTauri } from "../lib/env";
@@ -52,7 +54,11 @@ import { hydrateAll } from "../stores/hydrate";
 import { importLegacyData } from "../lib/legacyImport";
 import { syncFocusDurations } from "../stores/focusStore";
 import { syncNow } from "../sync/syncEngine";
-import { requestNotificationPermission } from "../lib/notify";
+import {
+  requestNotificationPermission,
+  sendNotification,
+  playChime,
+} from "../lib/notify";
 import { nowISO, todayISO } from "../lib/date";
 import { useUiStore } from "../stores/uiStore";
 import {
@@ -170,13 +176,35 @@ export function SettingsView() {
   const [pinConfirm, setPinConfirm] = useState("");
   const [pinError, setPinError] = useState<TKey | null>(null);
   const [autostart, setAutostart] = useState(false);
-  const [appVersion, setAppVersion] = useState("2.0.7");
+  const [appVersion, setAppVersion] = useState("2.0.8");
   const updateStatus = useUpdateStore((s) => s.status);
   const updateVersion = useUpdateStore((s) => s.version);
   const updateProgress = useUpdateStore((s) => s.progress);
   const updateError = useUpdateStore((s) => s.error);
   const checkUpdates = useUpdateStore((s) => s.check);
   const installUpdate = useUpdateStore((s) => s.install);
+
+  const testSound = () => {
+    if (!settings.soundsEnabled) {
+      toast(t("settings.testSoundHint"), "info");
+      return;
+    }
+    void playChime("reminder");
+  };
+
+  const testNotification = async () => {
+    if (!settings.notifications) {
+      toast(t("settings.notificationsDisabledHint"), "info");
+      return;
+    }
+    if (settings.soundsEnabled) void playChime("reminder");
+    await requestNotificationPermission();
+    await sendNotification(
+      t("settings.testNotificationTitle"),
+      t("settings.testNotificationBody"),
+    );
+    toast(t("settings.testSent"), "success");
+  };
 
   const updateStatusText = (() => {
     switch (updateStatus) {
@@ -646,6 +674,27 @@ export function SettingsView() {
                   label={t("settings.sounds")}
                 />
               </div>
+              <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.085] pt-3">
+                <Button
+                  variant="outline"
+                  className="!px-2.5 !py-1.5 text-xs"
+                  icon={<Volume2 size={13} />}
+                  onClick={testSound}
+                >
+                  {t("settings.testSound")}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="!px-2.5 !py-1.5 text-xs"
+                  icon={<BellRing size={13} />}
+                  onClick={() => void testNotification()}
+                >
+                  {t("settings.testNotification")}
+                </Button>
+              </div>
+              <p className="text-[11px] leading-relaxed text-muted/80">
+                {t("settings.notificationsHint")}
+              </p>
             </div>
           </SectionCard>
 

@@ -832,6 +832,14 @@ const de: Record<string, string> = {
   "projects.offlineStatus": "Offline",
   "projects.you": "Du",
   "projects.pendingInvite": "Einladung ausstehend",
+  "settings.testSound": "Ton testen",
+  "settings.testNotification": "Benachrichtigung testen",
+  "settings.testSoundHint": "Töne sind deaktiviert. Aktiviere Töne, um Benachrichtigungen zu hören.",
+  "settings.notificationsDisabledHint": "Benachrichtigungen sind deaktiviert. Aktiviere zuerst Benachrichtigungen.",
+  "settings.notificationsHint": "Erinnerungen, Kalenderereignisse, Fokussitzungen und erledigte Aufgaben melden sich mit einem Ton, wenn Töne aktiviert ist.",
+  "settings.testNotificationTitle": "ZYRA Testbenachrichtigung",
+  "settings.testNotificationBody": "Wenn du dies siehst und hörst, funktionieren Benachrichtigungen.",
+  "settings.testSent": "Testbenachrichtigung gesendet",
 };
 
 export default de;
