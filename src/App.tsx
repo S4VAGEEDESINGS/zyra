@@ -36,7 +36,11 @@ import { checkDueReminders } from "./stores/reminderStore";
 import { checkDueEvents } from "./stores/calendarStore";
 import { useCollabStore } from "./stores/collabStore";
 import { cleanupExpiredQuickNotes } from "./stores/noteStore";
+import { sendNotification } from "./lib/notify";
+import { translate } from "./lib/i18n";
 import type { SectionId } from "./types";
+
+let trayNoticeShown = false;
 
 function ViewSwitch({ view }: { view: SectionId }) {
   switch (view) {
@@ -148,6 +152,32 @@ export default function App() {
             else cleanups.push(unlisten);
           })
           .catch((err) => console.warn("quick-capture listener failed", err));
+
+        import("@tauri-apps/api/window")
+          .then(({ getCurrentWindow }) => {
+            const win = getCurrentWindow();
+            return win.onCloseRequested(async (event) => {
+              const st = useSettingsStore.getState().settings;
+              if (st.closeToTray) {
+                event.preventDefault();
+                await win.hide();
+                if (!trayNoticeShown) {
+                  trayNoticeShown = true;
+                  if (st.notifications) {
+                    void sendNotification(
+                      translate(st.language, "tray.backgroundTitle"),
+                      translate(st.language, "tray.backgroundBody"),
+                    );
+                  }
+                }
+              }
+            });
+          })
+          .then((unlisten) => {
+            if (disposed) unlisten();
+            else cleanups.push(unlisten);
+          })
+          .catch((err) => console.warn("close-to-tray listener failed", err));
       }
 
       if (!disposed) {

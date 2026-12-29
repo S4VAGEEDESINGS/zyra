@@ -319,6 +319,7 @@ export interface Settings {
   reduceMotion: boolean;
   highContrast: boolean;
   focusAutoStart: boolean;
+  closeToTray: boolean;
   customThemes: CustomTheme[];
   createdAt: string;
   updatedAt: string;

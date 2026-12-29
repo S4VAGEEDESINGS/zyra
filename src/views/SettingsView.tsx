@@ -176,7 +176,7 @@ export function SettingsView() {
   const [pinConfirm, setPinConfirm] = useState("");
   const [pinError, setPinError] = useState<TKey | null>(null);
   const [autostart, setAutostart] = useState(false);
-  const [appVersion, setAppVersion] = useState("2.0.9");
+  const [appVersion, setAppVersion] = useState("2.1.0");
   const updateStatus = useUpdateStore((s) => s.status);
   const updateVersion = useUpdateStore((s) => s.version);
   const updateProgress = useUpdateStore((s) => s.progress);
@@ -990,6 +990,20 @@ export function SettingsView() {
           <SectionCard icon={<Monitor size={16} />} title={t("settings.system")}>
             <div className="space-y-4">
               <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-sm">{t("settings.closeToTray")}</p>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    {t("settings.closeToTrayHint")}
+                  </p>
+                </div>
+                <Toggle
+                  checked={settings.closeToTray}
+                  onChange={(closeToTray) => void update({ closeToTray })}
+                  label={t("settings.closeToTray")}
+                />
+              </div>
+
+              <div className="flex items-start justify-between gap-4 border-t border-white/[0.085] pt-4">
                 <div>
                   <p className="text-sm">{t("settings.startWithWindows")}</p>
                   <p className="mt-0.5 text-[11px] text-muted">

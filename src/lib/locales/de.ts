@@ -840,6 +840,10 @@ const de: Record<string, string> = {
   "settings.testNotificationTitle": "ZYRA Testbenachrichtigung",
   "settings.testNotificationBody": "Wenn du dies siehst und hörst, funktionieren Benachrichtigungen.",
   "settings.testSent": "Testbenachrichtigung gesendet",
+  "settings.closeToTray": "In den Infobereich schließen (im Hintergrund weiterlaufen)",
+  "settings.closeToTrayHint": "Beim Klicken auf X wird ZYRA in den System-Tray ausgeblendet und läuft weiter (Erinnerungen, Sync, Projekte). Zum vollständigen Beenden Rechtsklick auf das Tray-Symbol → Beenden.",
+  "tray.backgroundTitle": "ZYRA läuft weiter",
+  "tray.backgroundBody": "In den System-Tray minimiert. Klicke auf das Symbol, um es wieder zu öffnen, oder Rechtsklick → Beenden, um es zu schließen.",
 };
 
 export default de;

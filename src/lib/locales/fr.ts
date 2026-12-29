@@ -840,6 +840,10 @@ const fr: Record<string, string> = {
   "settings.testNotificationTitle": "Notification de test ZYRA",
   "settings.testNotificationBody": "Si vous voyez et entendez ceci, les notifications fonctionnent.",
   "settings.testSent": "Notification de test envoyée",
+  "settings.closeToTray": "Réduire dans la barre d'état (garder en arrière-plan)",
+  "settings.closeToTrayHint": "Quand vous cliquez sur X, ZYRA se cache dans la zone de notification et continue de fonctionner (rappels, sync, projets). Pour quitter complètement, clic droit sur l'icône → Quitter.",
+  "tray.backgroundTitle": "ZYRA est toujours en cours d'exécution",
+  "tray.backgroundBody": "Réduit dans la zone de notification. Cliquez sur l'icône pour rouvrir ou clic droit → Quitter pour fermer complètement.",
 };
 
 export default fr;

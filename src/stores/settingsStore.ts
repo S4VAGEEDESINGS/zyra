@@ -70,6 +70,7 @@ export function defaultSettings(): Settings {
     reduceMotion: false,
     highContrast: false,
     focusAutoStart: false,
+    closeToTray: true,
     customThemes: [],
     createdAt: now,
     updatedAt: now,
