@@ -1,0 +1,888 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  Plus,
+  FolderKanban,
+  Pencil,
+  Trash2,
+  ArrowLeft,
+  ArrowRight,
+  Users,
+  UserPlus,
+  Crown,
+  Eye,
+  Lock,
+  MailPlus,
+  StickyNote,
+  CheckCircle2,
+  X,
+} from "lucide-react";
+import type {
+  Note,
+  Project,
+  ProjectCard,
+  ProjectColumn,
+  SharedProjectDoc,
+} from "../types";
+import { useT } from "../lib/i18n";
+import { nowISO } from "../lib/date";
+import {
+  useProjectStore,
+  createProject,
+  updateProject,
+  PROJECT_COLORS,
+} from "../stores/projectStore";
+import {
+  useProjectCardStore,
+  createProjectCard,
+  updateProjectCard,
+  moveProjectCard,
+  reorderCards,
+  newProjectCard,
+  CARD_COLORS,
+} from "../stores/projectCardStore";
+import { useNoteStore } from "../stores/noteStore";
+import { useCollabStore } from "../stores/collabStore";
+import { useAuthStore } from "../stores/authStore";
+import { useUiStore } from "../stores/uiStore";
+import { ProjectBoard, type CardDraft } from "../components/project/ProjectBoard";
+import { ShareModal } from "../components/project/ShareModal";
+import {
+  Button,
+  ColorPicker,
+  ConfirmDialog,
+  EmptyState,
+  IconButton,
+  Modal,
+  PageHeader,
+} from "../components/ui";
+
+function htmlToText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|h1|h2|blockquote)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function draftFromNote(note: Note, untitled: string): CardDraft {
+  return {
+    kind: "note",
+    title: note.title.trim() || untitled,
+    content: htmlToText(note.content).slice(0, 4000),
+    color: CARD_COLORS[(note.title.length + note.content.length) % CARD_COLORS.length],
+  };
+}
+
+function memberRole(
+  doc: SharedProjectDoc,
+  userId: string | undefined,
+  email: string | undefined,
+): "owner" | "editor" | "viewer" | null {
+  if (userId && doc.ownerId === userId) return "owner";
+  if (!email) return null;
+  const found = doc.members.find(
+    (m) => m.email.toLowerCase() === email.toLowerCase() && m.status === "accepted",
+  );
+  return found ? found.role : null;
+}
+
+export function ProjectsView() {
+  const t = useT();
+  const session = useAuthStore((s) => s.session);
+  const projects = useProjectStore((s) => s.items);
+  const localCards = useProjectCardStore((s) => s.items);
+  const docs = useCollabStore((s) => s.docs);
+  const toast = useUiStore((s) => s.toast);
+
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Project | null>(null);
+  const [deleting, setDeleting] = useState<Project | null>(null);
+
+  useEffect(() => {
+    void useCollabStore.getState().load();
+    const onFocus = () => {
+      if (session) void useCollabStore.getState().load();
+    };
+    window.addEventListener("focus", onFocus);
+    const interval = window.setInterval(() => {
+      if (session && document.visibilityState === "visible") {
+        void useCollabStore.getState().load();
+      }
+    }, 12000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(interval);
+    };
+  }, [session?.userId, session]);
+
+  const email = session?.email.toLowerCase() ?? "";
+
+  const pendingInvites = useMemo(
+    () =>
+      session
+        ? docs.filter(
+            (d) =>
+              d.ownerId !== session.userId &&
+              d.members.some(
+                (m) => m.email.toLowerCase() === email && m.status === "pending",
+              ),
+          )
+        : [],
+    [docs, session, email],
+  );
+
+  const sharedWithMe = useMemo(
+    () =>
+      session
+        ? docs.filter(
+            (d) =>
+              d.ownerId !== session.userId &&
+              d.members.some(
+                (m) => m.email.toLowerCase() === email && m.status === "accepted",
+              ),
+          )
+        : [],
+    [docs, session, email],
+  );
+
+  const ownedDocs = useMemo(
+    () => new Map(docs.filter((d) => session && d.ownerId === session.userId).map((d) => [d.id, d])),
+    [docs, session],
+  );
+
+  const activeOwn = projects.find((p) => p.id === activeId) ?? null;
+  const activeDoc = activeId ? docs.find((d) => d.id === activeId) ?? null : null;
+
+  useEffect(() => {
+    if (!activeId) return;
+    const stillExists =
+      projects.some((p) => p.id === activeId) ||
+      sharedWithMe.some((d) => d.id === activeId);
+    if (!stillExists) setActiveId(null);
+  }, [activeId, projects, sharedWithMe]);
+
+  const openNew = () => {
+    setEditing(null);
+    setModalOpen(true);
+  };
+
+  const handleSavedProject = (saved: Project) => {
+    const doc = ownedDocs.get(saved.id);
+    if (doc) {
+      void useCollabStore
+        .getState()
+        .syncOwned(saved, doc.cards)
+        .catch((err) => console.warn("sync owned failed", err));
+    }
+  };
+
+  const deleteProject = async (project: Project) => {
+    const doc = ownedDocs.get(project.id);
+    try {
+      if (doc) await useCollabStore.getState().removeSharedDoc(project.id);
+    } catch (err) {
+      console.warn("remove shared doc failed", err);
+    }
+    const cards = useProjectCardStore.getState().items.filter((c) => c.projectId === project.id);
+    for (const card of cards) await useProjectCardStore.getState().remove(card.id);
+    await useProjectStore.getState().remove(project.id);
+    if (activeId === project.id) setActiveId(null);
+  };
+
+  /* ------------------------------- Workspace ------------------------------- */
+
+  if (activeId && (activeOwn || activeDoc)) {
+    return (
+      <ProjectWorkspace
+        key={activeId}
+        project={activeOwn}
+        doc={activeDoc}
+        onBack={() => setActiveId(null)}
+      />
+    );
+  }
+
+  const cardsCountFor = (projectId: string) => {
+    const doc = ownedDocs.get(projectId);
+    if (doc) return doc.cards.length;
+    return localCards.filter((c) => c.projectId === projectId).length;
+  };
+
+  return (
+    <div className="animate-fade-in">
+      <PageHeader
+        icon={<FolderKanban size={20} />}
+        title={t("projects.title")}
+        subtitle={t("projects.subtitle")}
+        actions={
+          <Button icon={<Plus size={16} />} onClick={openNew}>
+            {t("projects.newProject")}
+          </Button>
+        }
+      />
+
+      {pendingInvites.length > 0 && (
+        <div className="mb-6 space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+            {t("projects.invites")} · {pendingInvites.length}
+          </p>
+          {pendingInvites.map((doc) => {
+            const me = doc.members.find(
+              (m) => m.email.toLowerCase() === email && m.status === "pending",
+            );
+            if (!me) return null;
+            return (
+              <div
+                key={doc.id}
+                className="card flex flex-wrap items-center gap-3 border-accent/30 bg-accent/[0.04] p-4"
+              >
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                  style={{ backgroundColor: `${doc.color}22`, color: doc.color }}
+                >
+                  <MailPlus size={18} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">
+                    {t("projects.inviteText", { name: doc.ownerName, project: doc.name })}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {t("projects.role")}:{" "}
+                    <span className="text-accent">
+                      {t(me.role === "viewer" ? "projects.roleViewer" : "projects.roleEditor")}
+                    </span>
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    icon={<CheckCircle2 size={15} />}
+                    onClick={async () => {
+                      try {
+                        await useCollabStore.getState().acceptInvite(doc.id);
+                        toast(t("projects.acceptedInvite"), "success");
+                      } catch {
+                        toast(t("common.error"), "error");
+                      }
+                    }}
+                  >
+                    {t("projects.accept")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    icon={<X size={15} />}
+                    onClick={async () => {
+                      try {
+                        await useCollabStore.getState().declineInvite(doc.id);
+                        toast(t("projects.declinedInvite"), "info");
+                      } catch {
+                        toast(t("common.error"), "error");
+                      }
+                    }}
+                  >
+                    {t("projects.decline")}
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {projects.length === 0 && sharedWithMe.length === 0 ? (
+        <EmptyState
+          icon={<FolderKanban size={22} />}
+          title={t("projects.noProjects")}
+          hint={t("projects.noProjectsHint")}
+          action={
+            <Button icon={<Plus size={15} />} onClick={openNew}>
+              {t("projects.newProject")}
+            </Button>
+          }
+        />
+      ) : (
+        <div className="space-y-8">
+          {projects.length > 0 && (
+            <section>
+              {sharedWithMe.length > 0 && (
+                <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
+                  {t("projects.sectionMine")}
+                </p>
+              )}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {projects.map((project) => {
+                  const doc = ownedDocs.get(project.id);
+                  const cardCount = cardsCountFor(project.id);
+                  const acceptedMembers = doc
+                    ? doc.members.filter((m) => m.status === "accepted").length
+                    : 0;
+                  return (
+                    <div
+                      key={project.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setActiveId(project.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setActiveId(project.id);
+                        }
+                      }}
+                      className="project-card card group relative flex cursor-pointer flex-col p-4 transition hover:-translate-y-0.5"
+                    >
+                      <div
+                        className="pointer-events-none absolute inset-x-0 top-0 h-24 rounded-t-xl opacity-[0.12]"
+                        style={{
+                          background: `radial-gradient(120px 70px at 20% 0%, ${project.color}, transparent 75%)`,
+                        }}
+                      />
+                      <div className="relative flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                            style={{ backgroundColor: `${project.color}22`, color: project.color }}
+                          >
+                            <FolderKanban size={19} />
+                          </span>
+                          <div className="min-w-0">
+                            <h3 className="truncate font-semibold tracking-tight">{project.name}</h3>
+                            <p className="text-[11px] text-muted">
+                              {t("projects.cardsCount", { count: cardCount })}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition group-hover:opacity-100">
+                          <IconButton
+                            label={t("common.edit")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditing(project);
+                              setModalOpen(true);
+                            }}
+                          >
+                            <Pencil size={14} />
+                          </IconButton>
+                          <IconButton
+                            label={t("common.delete")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleting(project);
+                            }}
+                          >
+                            <Trash2 size={14} />
+                          </IconButton>
+                        </div>
+                      </div>
+
+                      {project.description && (
+                        <p className="relative mt-3 line-clamp-2 text-xs text-muted">
+                          {project.description}
+                        </p>
+                      )}
+
+                      <div className="relative mt-4 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          {doc && (
+                            <span className="flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-medium text-accent">
+                              <Users size={10} /> {t("projects.shareBadge")}
+                              {acceptedMembers > 0 && ` · ${acceptedMembers + 1}`}
+                            </span>
+                          )}
+                        </div>
+                        <span className="flex items-center gap-1 text-[11px] font-medium text-accent opacity-0 transition group-hover:opacity-100">
+                          {t("projects.openBoard")} <ArrowRight size={12} />
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {sharedWithMe.length > 0 && (
+            <section>
+              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted">
+                {t("projects.sectionShared")} · {sharedWithMe.length}
+              </p>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {sharedWithMe.map((doc) => {
+                  const role = memberRole(doc, session?.userId, session?.email);
+                  return (
+                    <div
+                      key={doc.id}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setActiveId(doc.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setActiveId(doc.id);
+                        }
+                      }}
+                      className="project-card card group relative flex cursor-pointer flex-col p-4 transition hover:-translate-y-0.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                            style={{ backgroundColor: `${doc.color}22`, color: doc.color }}
+                          >
+                            <FolderKanban size={19} />
+                          </span>
+                          <div className="min-w-0">
+                            <h3 className="truncate font-semibold tracking-tight">{doc.name}</h3>
+                            <p className="truncate text-[11px] text-muted">
+                              {t("projects.owner")}: {doc.ownerName}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                            role === "editor"
+                              ? "bg-sky-500/15 text-sky-400"
+                              : "bg-amber-500/15 text-amber-400"
+                          }`}
+                        >
+                          {role === "editor" ? <Users size={10} /> : <Eye size={10} />}
+                          {t(role === "editor" ? "projects.roleEditor" : "projects.roleViewer")}
+                        </span>
+                      </div>
+                      {doc.description && (
+                        <p className="mt-3 line-clamp-2 text-xs text-muted">{doc.description}</p>
+                      )}
+                      <div className="mt-4 flex items-center justify-between">
+                        <span className="text-[11px] text-muted">
+                          {t("projects.cardsCount", { count: doc.cards.length })}
+                        </span>
+                        <span className="flex items-center gap-1 text-[11px] font-medium text-accent opacity-0 transition group-hover:opacity-100">
+                          {t("projects.openBoard")} <ArrowRight size={12} />
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
+
+      <ProjectModal
+        open={modalOpen}
+        project={editing}
+        onClose={() => setModalOpen(false)}
+        onSaved={handleSavedProject}
+      />
+      <ConfirmDialog
+        open={deleting !== null}
+        title={t("common.deleteConfirmTitle")}
+        text={
+          deleting && ownedDocs.has(deleting.id)
+            ? `${deleting.name} — ${t("projects.deleteSharedWarning")}`
+            : deleting?.name ?? ""
+        }
+        confirmLabel={t("common.deleteConfirm")}
+        cancelLabel={t("common.cancel")}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => {
+          if (deleting) void deleteProject(deleting);
+        }}
+      />
+    </div>
+  );
+}
+
+/* ----------------------------- Workspace view ---------------------------- */
+
+function ProjectWorkspace({
+  project,
+  doc,
+  onBack,
+}: {
+  project: Project | null;
+  doc: SharedProjectDoc | null;
+  onBack: () => void;
+}) {
+  const t = useT();
+  const session = useAuthStore((s) => s.session);
+  const notes = useNoteStore((s) => s.items);
+  const localCards = useProjectCardStore((s) => s.items);
+  const toast = useUiStore((s) => s.toast);
+  const presenceMap = useCollabStore((s) => s.presence);
+  const [shareOpen, setShareOpen] = useState(false);
+
+  const activeId = project?.id ?? doc?.id ?? "";
+  const peers = presenceMap[activeId] ?? [];
+  const onlineEmails = new Set(peers.map((p) => p.email.toLowerCase()));
+
+  useEffect(() => {
+    let cancelled = false;
+    let cleanup: (() => void) | null = null;
+    void useCollabStore
+      .getState()
+      .watchPresence(activeId)
+      .then((un) => {
+        if (cancelled) un();
+        else cleanup = un;
+      });
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
+  }, [activeId]);
+
+  const cards: ProjectCard[] = doc
+    ? doc.cards
+    : localCards.filter((c) => c.projectId === activeId);
+
+  const role = doc ? memberRole(doc, session?.userId, session?.email) : "owner";
+  const isOwner = role === "owner";
+  const editable = isOwner || role === "editor";
+  const editableCards = useMemo(
+    () => cards.filter((c) => c.projectId === activeId),
+    [cards, activeId],
+  );
+  const name = project?.name ?? doc?.name ?? "";
+  const description = project?.description ?? doc?.description ?? "";
+  const color = project?.color ?? doc?.color ?? "#dc2626";
+
+  const sortedNotes = useMemo(
+    () => [...notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 40),
+    [notes],
+  );
+
+  const saveShared = async (nextCards: ProjectCard[]) => {
+    try {
+      await useCollabStore.getState().saveCards(activeId, nextCards);
+    } catch (err) {
+      console.warn("save shared board failed", err);
+      toast(t("common.error"), "error");
+    }
+  };
+
+  const handleAddCard = async (column: ProjectColumn, draft: CardDraft) => {
+    if (doc) {
+      const order =
+        editableCards
+          .filter((c) => c.column === column)
+          .reduce((max, c) => Math.max(max, c.order), 0) + 1;
+      const card = newProjectCard({ projectId: activeId, ...draft, column, order });
+      await saveShared([...editableCards, card]);
+    } else {
+      await createProjectCard({ projectId: activeId, ...draft, column });
+    }
+  };
+
+  const handleAddFromNote = async (column: ProjectColumn, note: Note) => {
+    await handleAddCard(column, draftFromNote(note, t("notes.untitled")));
+    toast(t("projects.cardAdded"), "success");
+  };
+
+  const handleUpdateCard = async (id: string, patch: Partial<ProjectCard>) => {
+    if (doc) {
+      await saveShared(
+        editableCards.map((c) =>
+          c.id === id ? { ...c, ...patch, updatedAt: nowISO() } : c,
+        ),
+      );
+    } else {
+      await updateProjectCard(id, patch);
+    }
+  };
+
+  const handleDeleteCard = async (id: string) => {
+    if (doc) {
+      await saveShared(editableCards.filter((c) => c.id !== id));
+    } else {
+      await useProjectCardStore.getState().remove(id);
+    }
+  };
+
+  const handleMoveCard = async (
+    id: string,
+    column: ProjectColumn,
+    beforeCardId: string | null,
+  ) => {
+    if (doc) {
+      const next = reorderCards(editableCards, id, column, beforeCardId);
+      await saveShared(next);
+    } else {
+      await moveProjectCard(id, column, beforeCardId);
+    }
+  };
+
+  const members = doc ? doc.members.filter((m) => m.status === "accepted") : [];
+  const ownerInitial = (doc?.ownerName || project?.name || "Z").slice(0, 1).toUpperCase();
+
+  return (
+    <div className="animate-fade-in flex h-full min-h-0 flex-col">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <IconButton label={t("projects.back")} onClick={onBack}>
+          <ArrowLeft size={18} />
+        </IconButton>
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+          style={{ backgroundColor: `${color}22`, color }}
+        >
+          <FolderKanban size={19} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h1 className="truncate text-xl font-semibold tracking-tight">{name}</h1>
+            {doc && (
+              <span className="flex shrink-0 items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-medium text-accent">
+                <Users size={10} /> {t("projects.shareBadge")}
+              </span>
+            )}
+          </div>
+          <p className="truncate text-xs text-muted">
+            {description || t("projects.dragHint")}
+          </p>
+        </div>
+
+        {doc && (
+          <div className="flex items-center gap-1.5">
+            <div className="flex -space-x-2">
+              <span
+                title={`${doc.ownerName}${onlineEmails.has(doc.ownerEmail.toLowerCase()) ? " · online" : ""}`}
+                className="relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-base bg-accent/20 text-[10px] font-semibold text-accent"
+              >
+                {ownerInitial}
+                {onlineEmails.has(doc.ownerEmail.toLowerCase()) && (
+                  <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[rgb(var(--c-surface))] bg-emerald-400" />
+                )}
+              </span>
+              {members.slice(0, 4).map((m) => (
+                <span
+                  key={m.id}
+                  title={`${m.email}${onlineEmails.has(m.email.toLowerCase()) ? " · online" : ""}`}
+                  className="relative flex h-7 w-7 items-center justify-center rounded-full border-2 border-base border border-white/[0.07] bg-white/[0.055] text-[10px] font-semibold text-muted"
+                >
+                  {m.email.slice(0, 1).toUpperCase()}
+                  {onlineEmails.has(m.email.toLowerCase()) && (
+                    <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[rgb(var(--c-surface))] bg-emerald-400" />
+                  )}
+                </span>
+              ))}
+            </div>
+            {peers.length > 0 && (
+              <span className="flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-medium text-emerald-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                {t("projects.online", { count: peers.length })}
+              </span>
+            )}
+            <span
+              className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                isOwner
+                  ? "bg-accent/15 text-accent"
+                  : role === "editor"
+                    ? "bg-sky-500/15 text-sky-400"
+                    : "bg-amber-500/15 text-amber-400"
+              }`}
+            >
+              {isOwner ? (
+                <Crown size={11} />
+              ) : role === "editor" ? (
+                <Users size={11} />
+              ) : (
+                <Eye size={11} />
+              )}
+              {t(
+                isOwner
+                  ? "projects.owner"
+                  : role === "editor"
+                    ? "projects.roleEditor"
+                    : "projects.roleViewer",
+              )}
+            </span>
+          </div>
+        )}
+
+        {isOwner && project && (
+          <Button
+            variant="outline"
+            icon={<UserPlus size={15} />}
+            onClick={() => setShareOpen(true)}
+          >
+            {t("projects.share")}
+          </Button>
+        )}
+      </div>
+
+      {!editable && (
+        <div className="mb-3 flex items-center gap-2 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] px-3.5 py-2.5 text-xs text-amber-300">
+          <Lock size={14} className="shrink-0" />
+          {t("projects.viewerCannotEdit")}
+        </div>
+      )}
+      {editable && !isOwner && (
+        <div className="mb-3 flex items-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/[0.07] px-3.5 py-2.5 text-xs text-sky-300">
+          <Users size={14} className="shrink-0" />
+          {t("projects.editorHint")}
+        </div>
+      )}
+
+      <div className="flex min-h-0 flex-1 gap-4">
+        <div className="flex min-h-0 flex-1 flex-col">
+          <ProjectBoard
+            cards={editableCards}
+            readOnly={!editable}
+            notes={sortedNotes}
+            onMoveCard={(id, column, beforeId) => void handleMoveCard(id, column, beforeId)}
+            onAddCard={(column, draft) => void handleAddCard(column, draft)}
+            onAddFromNote={(column, note) => void handleAddFromNote(column, note)}
+            onUpdateCard={(id, patch) => void handleUpdateCard(id, patch)}
+            onDeleteCard={(id) => void handleDeleteCard(id)}
+          />
+        </div>
+
+        {editable && (
+          <aside className="card hidden w-56 shrink-0 flex-col overflow-hidden 2xl:flex">
+            <div className="border-b border-white/[0.085] px-3.5 py-3">
+              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted">
+                <StickyNote size={13} className="text-accent" /> {t("projects.notesPanel")}
+              </p>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted/80">
+                {t("projects.notesPanelHint")}
+              </p>
+            </div>
+            <div className="flex-1 space-y-1.5 overflow-y-auto p-2">
+              {sortedNotes.length === 0 ? (
+                <p className="px-2 py-6 text-center text-[11px] leading-relaxed text-muted">
+                  {t("projects.noNotesToDrag")}
+                </p>
+              ) : (
+                sortedNotes.map((note) => (
+                  <div
+                    key={note.id}
+                    draggable
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData("application/x-zyra-note", note.id);
+                      e.dataTransfer.effectAllowed = "copy";
+                    }}
+                    className="cursor-grab rounded-lg border border-white/[0.1] border border-white/[0.06] bg-white/[0.04] px-2.5 py-2 transition hover:border-accent/40 hover:bg-elevated active:cursor-grabbing"
+                  >
+                    <p className="truncate text-xs font-medium">
+                      {note.title || t("notes.untitled")}
+                    </p>
+                    <p className="mt-0.5 line-clamp-2 text-[10px] leading-relaxed text-muted">
+                      {htmlToText(note.content) || "—"}
+                    </p>
+                  </div>
+                ))
+              )}
+            </div>
+          </aside>
+        )}
+      </div>
+
+      <ShareModal
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        project={project}
+      />
+    </div>
+  );
+}
+
+/* ------------------------------ Project modal ---------------------------- */
+
+function ProjectModal({
+  open,
+  project,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  project: Project | null;
+  onClose: () => void;
+  onSaved: (project: Project) => void;
+}) {
+  const t = useT();
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [color, setColor] = useState(PROJECT_COLORS[0]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (project) {
+      setName(project.name);
+      setDescription(project.description);
+      setColor(project.color);
+    } else {
+      setName("");
+      setDescription("");
+      setColor(PROJECT_COLORS[Math.floor(Math.random() * PROJECT_COLORS.length)]);
+    }
+  }, [open, project]);
+
+  const save = async () => {
+    if (!name.trim()) return;
+    let saved: Project;
+    if (project) {
+      await updateProject(project.id, {
+        name: name.trim(),
+        description: description.trim(),
+        color,
+      });
+      saved = {
+        ...project,
+        name: name.trim(),
+        description: description.trim(),
+        color,
+        updatedAt: nowISO(),
+      };
+    } else {
+      saved = await createProject(name.trim(), color, description.trim());
+    }
+    onSaved(saved);
+    onClose();
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={project ? t("projects.editProject") : t("projects.newProject")}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          <Button onClick={() => void save()} disabled={!name.trim()}>
+            {t("common.save")}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div>
+          <label className="label">{t("projects.projectName")}</label>
+          <input
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t("projects.projectNamePlaceholder")}
+            className="input"
+          />
+        </div>
+        <div>
+          <label className="label">{t("projects.projectDescription")}</label>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={2}
+            className="input resize-none"
+          />
+        </div>
+        <div>
+          <label className="label">{t("common.color")}</label>
+          <ColorPicker value={color} colors={PROJECT_COLORS} onChange={setColor} />
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
