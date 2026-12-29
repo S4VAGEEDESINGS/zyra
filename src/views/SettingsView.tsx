@@ -170,6 +170,7 @@ export function SettingsView() {
   const [pinConfirm, setPinConfirm] = useState("");
   const [pinError, setPinError] = useState<TKey | null>(null);
   const [autostart, setAutostart] = useState(false);
+  const [appVersion, setAppVersion] = useState("2.0.2");
   const updateStatus = useUpdateStore((s) => s.status);
   const updateVersion = useUpdateStore((s) => s.version);
   const updateProgress = useUpdateStore((s) => s.progress);
@@ -197,6 +198,16 @@ export function SettingsView() {
         return t("update.currentVersion");
     }
   })();
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    import("@tauri-apps/api/app")
+      .then((m) => m.getVersion())
+      .then((v) => setAppVersion(v))
+      .catch(() => {
+        /* ignore */
+      });
+  }, []);
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -793,7 +804,7 @@ export function SettingsView() {
             <div>
               <p className="text-lg font-semibold tracking-tight">ZYRA</p>
               <p className="text-xs text-muted">
-                {t("settings.version")} 2.0.0 · {t("settings.tagline")}
+                {t("settings.version")} {appVersion} · {t("settings.tagline")}
               </p>
             </div>
           </div>
