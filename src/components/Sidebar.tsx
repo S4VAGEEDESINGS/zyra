@@ -6,7 +6,6 @@ import {
   NotebookPen,
   StickyNote,
   Target,
-  BellRing,
   Timer,
   BarChart3,
   Wrench,
@@ -50,7 +49,6 @@ const GROUPS: { label: TKey; items: NavItem[] }[] = [
     label: "nav.sectionProductivity",
     items: [
       { id: "goals", icon: Target, label: "nav.goals", accent: "#f472b6" },
-      { id: "reminders", icon: BellRing, label: "nav.reminders", accent: "#facc15" },
       { id: "focus", icon: Timer, label: "nav.focus", accent: "#c084fc" },
       { id: "statistics", icon: BarChart3, label: "nav.statistics", accent: "#2dd4bf" },
       { id: "tools", icon: Wrench, label: "nav.tools", accent: "#94a3b8" },

@@ -15,7 +15,6 @@ const VIEW_LABEL: Record<SectionId, TKey> = {
   notes: "nav.notes",
   quicknotes: "nav.quickNotes",
   goals: "nav.goals",
-  reminders: "nav.reminders",
   focus: "nav.focus",
   statistics: "nav.statistics",
   tools: "nav.tools",

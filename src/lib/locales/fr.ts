@@ -846,6 +846,7 @@ const fr: Record<string, string> = {
   "tray.backgroundBody": "Réduit dans la zone de notification. Cliquez sur l'icône pour rouvrir ou clic droit → Quitter pour fermer complètement.",
   "update.notifyTitle": "Mise à jour disponible",
   "update.notifyBody": "ZYRA v{version} est prête. Ouvrez ZYRA pour l'installer.",
+  "calendar.summary": "{events} événements · {reminders} rappels",
 };
 
 export default fr;

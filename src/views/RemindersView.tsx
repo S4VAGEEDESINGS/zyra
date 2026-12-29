@@ -15,7 +15,6 @@ import {
   EmptyState,
   IconButton,
   Modal,
-  PageHeader,
   Toggle,
 } from "../components/ui";
 
@@ -26,7 +25,7 @@ const REPEAT_LABEL: Record<ReminderRepeat, TKey> = {
   monthly: "reminders.repeatMonthly",
 };
 
-export function RemindersView() {
+export function RemindersPanel() {
   const t = useT();
   const reminders = useReminderStore((s) => s.items);
   const [modalOpen, setModalOpen] = useState(false);
@@ -44,17 +43,20 @@ export function RemindersView() {
   const formatWhen = (value: string): string => formatDateTimePrefs(value);
 
   return (
-    <div className="animate-fade-in">
-      <PageHeader
-        icon={<BellRing size={20} />}
-        title={t("reminders.title")}
-        subtitle={t("reminders.subtitle")}
-        actions={
-          <Button icon={<Plus size={16} />} onClick={openNew}>
-            {t("reminders.newReminder")}
-          </Button>
-        }
-      />
+    <div className="card p-5">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <BellRing size={18} className="text-accent" />
+            {t("reminders.title")}
+            <span className="chip !px-2 !py-0">{reminders.length}</span>
+          </h2>
+          <p className="mt-0.5 text-xs text-muted">{t("reminders.subtitle")}</p>
+        </div>
+        <Button icon={<Plus size={15} />} onClick={openNew}>
+          {t("reminders.newReminder")}
+        </Button>
+      </div>
 
       {sorted.length === 0 ? (
         <EmptyState
@@ -75,23 +77,23 @@ export function RemindersView() {
             return (
               <div
                 key={reminder.id}
-                className={`card group flex items-center gap-3 p-3.5 ${
+                className={`group flex items-center gap-3 rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5 transition hover:border-white/[0.14] hover:bg-white/[0.05] ${
                   reminder.enabled ? "" : "opacity-50"
                 }`}
               >
                 <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] ${
                     past && reminder.enabled
                       ? "bg-red-600/15 text-red-400"
                       : "bg-accent/15 text-accent"
                   }`}
                 >
-                  <Clock size={17} />
+                  <Clock size={18} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{reminder.title}</p>
                   <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted">
-                    <span>{formatWhen(reminder.datetime)}</span>
+                    <span className="tabular-nums">{formatWhen(reminder.datetime)}</span>
                     {reminder.repeat !== "none" && (
                       <span className="flex items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.055] px-2 py-0.5">
                         <Repeat size={10} /> {t(REPEAT_LABEL[reminder.repeat])}
@@ -107,7 +109,7 @@ export function RemindersView() {
                   onChange={(enabled) => void updateReminder(reminder.id, { enabled })}
                   label={t("reminders.enabled")}
                 />
-                <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition group-hover:opacity-100">
+                <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
                   <IconButton
                     label={t("common.edit")}
                     onClick={() => {

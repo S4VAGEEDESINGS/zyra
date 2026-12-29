@@ -15,7 +15,6 @@ import { CalendarView } from "./views/CalendarView";
 import { NotesView } from "./views/NotesView";
 import { QuickNotesView } from "./views/QuickNotesView";
 import { GoalsView } from "./views/GoalsView";
-import { RemindersView } from "./views/RemindersView";
 import { FocusView } from "./views/FocusView";
 import { StatisticsView } from "./views/StatisticsView";
 import { ToolsView } from "./views/ToolsView";
@@ -60,8 +59,6 @@ function ViewSwitch({ view }: { view: SectionId }) {
       return <QuickNotesView />;
     case "goals":
       return <GoalsView />;
-    case "reminders":
-      return <RemindersView />;
     case "focus":
       return <FocusView />;
     case "statistics":

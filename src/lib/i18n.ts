@@ -271,6 +271,7 @@ const en = {
 
   "calendar.title": "Calendar",
   "calendar.subtitle": "Plan your days and keep track of events",
+  "calendar.summary": "{events} events · {reminders} reminders",
   "calendar.newEvent": "New event",
   "calendar.editEvent": "Edit event",
   "calendar.eventTitle": "Event title",
@@ -1138,6 +1139,7 @@ const es: Dict = {
   "projects.comment": "comentario",
   "calendar.title": "Calendario",
   "calendar.subtitle": "Planifica tus días y no pierdas de vista los eventos",
+  "calendar.summary": "{events} eventos · {reminders} recordatorios",
   "calendar.newEvent": "Nuevo evento",
   "calendar.editEvent": "Editar evento",
   "calendar.eventTitle": "Título del evento",

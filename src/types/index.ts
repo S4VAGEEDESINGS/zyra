@@ -349,7 +349,6 @@ export type SectionId =
   | "notes"
   | "quicknotes"
   | "goals"
-  | "reminders"
   | "focus"
   | "statistics"
   | "tools"

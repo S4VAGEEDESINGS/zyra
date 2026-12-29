@@ -846,6 +846,7 @@ const pt: Record<string, string> = {
   "tray.backgroundBody": "Minimizado para a bandeja do sistema. Clique no ícone para abrir novamente ou clique direito → Sair para fechar.",
   "update.notifyTitle": "Atualização disponível",
   "update.notifyBody": "ZYRA v{version} está pronta. Abre o ZYRA para a instalar.",
+  "calendar.summary": "{events} eventos · {reminders} lembretes",
 };
 
 export default pt;
