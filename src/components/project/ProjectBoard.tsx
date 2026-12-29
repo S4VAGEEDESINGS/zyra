@@ -80,18 +80,28 @@ export function ProjectBoard({
   const sortedFor = (column: ProjectColumn) =>
     cards.filter((c) => c.column === column).sort((a, b) => a.order - b.order);
 
+  const readTransfer = (e: ReactDragEvent): { cardId: string | null; noteId: string | null } => {
+    let cardId = e.dataTransfer.getData("application/x-zyra-card") || null;
+    let noteId = e.dataTransfer.getData("application/x-zyra-note") || null;
+    if (!cardId && !noteId) {
+      const plain = e.dataTransfer.getData("text/plain") || "";
+      if (plain.startsWith("zyra-card:")) cardId = plain.slice("zyra-card:".length);
+      else if (plain.startsWith("zyra-note:")) noteId = plain.slice("zyra-note:".length);
+    }
+    return { cardId, noteId };
+  };
+
   const handleDropOnColumn = (e: ReactDragEvent, column: ProjectColumn) => {
     e.preventDefault();
     setDragOverColumn(null);
     setDragOverCard(null);
     setDraggingCard(null);
     if (readOnly) return;
-    const cardId = e.dataTransfer.getData("application/x-zyra-card");
+    const { cardId, noteId } = readTransfer(e);
     if (cardId) {
       onMoveCard(cardId, column, null);
       return;
     }
-    const noteId = e.dataTransfer.getData("application/x-zyra-note");
     if (noteId) {
       const note = notes.find((n) => n.id === noteId);
       if (note) onAddFromNote(column, note);
@@ -105,12 +115,11 @@ export function ProjectBoard({
     setDragOverCard(null);
     setDraggingCard(null);
     if (readOnly) return;
-    const cardId = e.dataTransfer.getData("application/x-zyra-card");
+    const { cardId, noteId } = readTransfer(e);
     if (cardId && cardId !== targetId) {
       onMoveCard(cardId, column, targetId);
       return;
     }
-    const noteId = e.dataTransfer.getData("application/x-zyra-note");
     if (noteId) {
       const note = notes.find((n) => n.id === noteId);
       if (note) onAddFromNote(column, note);
@@ -184,7 +193,9 @@ export function ProjectBoard({
                       dropTarget={dragOverCard === card.id}
                       onDragStart={(e) => {
                         e.dataTransfer.setData("application/x-zyra-card", card.id);
+                        e.dataTransfer.setData("text/plain", `zyra-card:${card.id}`);
                         e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.dropEffect = "move";
                         setDraggingCard(card.id);
                       }}
                       onDragEnd={() => {

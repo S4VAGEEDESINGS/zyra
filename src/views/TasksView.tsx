@@ -468,8 +468,11 @@ function TaskBoard({
             onDrop={(e) => {
               e.preventDefault();
               setDragOver(null);
-              const id = e.dataTransfer.getData("application/x-zyra-task");
-              const task = tasks.find((x) => x.id === id);
+              const plain = e.dataTransfer.getData("text/plain") || "";
+              const rawId =
+                e.dataTransfer.getData("application/x-zyra-task") ||
+                (plain.startsWith("zyra-task:") ? plain.slice("zyra-task:".length) : "");
+              const task = tasks.find((x) => x.id === rawId);
               if (task && task.status !== col.status) {
                 void setTaskStatus(task, col.status);
               }
@@ -511,7 +514,9 @@ function TaskBoard({
                       draggable
                       onDragStart={(e) => {
                         e.dataTransfer.setData("application/x-zyra-task", task.id);
+                        e.dataTransfer.setData("text/plain", `zyra-task:${task.id}`);
                         e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.dropEffect = "move";
                       }}
                       onClick={() => onEdit(task)}
                       className={`card group cursor-grab p-3 transition hover:-translate-y-0.5 hover:border-white/[0.18] active:cursor-grabbing ${

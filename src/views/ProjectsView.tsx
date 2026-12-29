@@ -760,7 +760,9 @@ function ProjectWorkspace({
                     draggable
                     onDragStart={(e) => {
                       e.dataTransfer.setData("application/x-zyra-note", note.id);
+                      e.dataTransfer.setData("text/plain", `zyra-note:${note.id}`);
                       e.dataTransfer.effectAllowed = "copy";
+                      e.dataTransfer.dropEffect = "copy";
                     }}
                     className="cursor-grab rounded-lg border border-white/[0.1] border border-white/[0.06] bg-white/[0.04] px-2.5 py-2 transition hover:border-accent/40 hover:bg-elevated active:cursor-grabbing"
                   >
