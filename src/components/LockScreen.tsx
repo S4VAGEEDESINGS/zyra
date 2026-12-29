@@ -36,7 +36,14 @@ export function LockScreen() {
   };
 
   return (
-    <div className="app-bg-glow fixed inset-0 z-[100] flex items-center justify-center bg-[rgb(var(--c-bg))] p-4">
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden p-4"
+      style={{
+        backgroundColor: "rgb(var(--c-bg))",
+        backgroundImage:
+          "radial-gradient(820px 560px at 6% -10%, rgb(var(--bg-glow) / 0.24), transparent 62%), radial-gradient(700px 520px at 98% 0%, rgb(var(--bg-glow-2) / 0.22), transparent 64%), radial-gradient(900px 640px at 54% 116%, rgb(var(--bg-glow-2) / 0.14), transparent 66%)",
+      }}
+    >
       <div className="glass-strong w-full max-w-xs animate-scale-in p-8 text-center">
         <div className="relative mx-auto mb-4 h-16 w-16">
           <div className="absolute inset-0 rounded-[18px] bg-accent/35 blur-xl" />

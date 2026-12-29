@@ -138,7 +138,9 @@ export default function App() {
         import("@tauri-apps/api/event")
           .then(({ listen }) =>
             listen("zyra://quick-capture", () => {
-              useUiStore.getState().setQuickCapture("task");
+              const ui = useUiStore.getState();
+              if (ui.locked) return;
+              ui.setQuickCapture("task");
             }),
           )
           .then((unlisten) => {
