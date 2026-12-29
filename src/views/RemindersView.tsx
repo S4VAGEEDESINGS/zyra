@@ -40,94 +40,120 @@ export function RemindersPanel() {
     setModalOpen(true);
   };
 
-  const formatWhen = (value: string): string => formatDateTimePrefs(value);
-
   return (
-    <div className="card p-5">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <BellRing size={18} className="text-accent" />
-            {t("reminders.title")}
-            <span className="chip !px-2 !py-0">{reminders.length}</span>
-          </h2>
-          <p className="mt-0.5 text-xs text-muted">{t("reminders.subtitle")}</p>
+    <div className="card relative overflow-hidden">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-24 -top-32 h-80 w-80 rounded-full bg-amber-400/10 blur-3xl"
+      />
+      <div className="relative border-b border-white/[0.07] px-5 pb-5 pt-5 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[18px] border border-amber-400/25 bg-amber-400/10 text-amber-300 shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_16px_36px_-18px_rgb(251_191_36/0.6)]">
+              <BellRing size={25} />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-gradient text-3xl font-semibold tracking-tight sm:text-4xl">
+                  {t("reminders.title")}
+                </h2>
+                <span className="inline-flex items-center rounded-full border border-white/[0.09] bg-white/[0.055] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-muted">
+                  {reminders.length}
+                </span>
+              </div>
+              <p className="mt-2 text-xs text-muted">{t("reminders.subtitle")}</p>
+            </div>
+          </div>
+          <Button icon={<Plus size={16} />} onClick={openNew}>
+            {t("reminders.newReminder")}
+          </Button>
         </div>
-        <Button icon={<Plus size={15} />} onClick={openNew}>
-          {t("reminders.newReminder")}
-        </Button>
       </div>
 
-      {sorted.length === 0 ? (
-        <EmptyState
-          icon={<BellRing size={22} />}
-          title={t("reminders.noReminders")}
-          hint={t("reminders.noRemindersHint")}
-          action={
-            <Button icon={<Plus size={15} />} onClick={openNew}>
-              {t("reminders.newReminder")}
-            </Button>
-          }
-        />
-      ) : (
-        <div className="space-y-2">
-          {sorted.map((reminder) => {
-            const due = new Date(reminder.datetime).getTime();
-            const past = due < now;
-            return (
-              <div
-                key={reminder.id}
-                className={`group flex items-center gap-3 rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-3.5 transition hover:border-white/[0.14] hover:bg-white/[0.05] ${
-                  reminder.enabled ? "" : "opacity-50"
-                }`}
-              >
-                <span
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] ${
-                    past && reminder.enabled
-                      ? "bg-red-600/15 text-red-400"
-                      : "bg-accent/15 text-accent"
-                  }`}
+      <div className="relative p-4 sm:p-5">
+        {sorted.length === 0 ? (
+          <EmptyState
+            icon={<BellRing size={22} />}
+            title={t("reminders.noReminders")}
+            hint={t("reminders.noRemindersHint")}
+            action={
+              <Button icon={<Plus size={15} />} onClick={openNew}>
+                {t("reminders.newReminder")}
+              </Button>
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {sorted.map((reminder) => {
+              const due = new Date(reminder.datetime).getTime();
+              const past = due < now;
+              const overdue = past && reminder.enabled;
+              return (
+                <div
+                  key={reminder.id}
+                  className={`group relative flex items-start gap-3 overflow-hidden rounded-[16px] border p-3.5 transition ${
+                    overdue
+                      ? "border-red-400/25 bg-gradient-to-b from-red-500/[0.075] to-red-500/[0.02] hover:border-red-400/40"
+                      : "border-white/[0.07] bg-gradient-to-b from-white/[0.045] to-white/[0.015] hover:border-white/[0.16] hover:from-white/[0.075] hover:to-white/[0.025]"
+                  } ${reminder.enabled ? "" : "opacity-55"}`}
                 >
-                  <Clock size={18} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{reminder.title}</p>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted">
-                    <span className="tabular-nums">{formatWhen(reminder.datetime)}</span>
-                    {reminder.repeat !== "none" && (
-                      <span className="flex items-center gap-1 rounded-full border border-white/[0.07] bg-white/[0.055] px-2 py-0.5">
-                        <Repeat size={10} /> {t(REPEAT_LABEL[reminder.repeat])}
+                  <span
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[13px] ${
+                      overdue
+                        ? "bg-red-600/15 text-red-400"
+                        : "border border-amber-400/20 bg-amber-400/10 text-amber-300"
+                    }`}
+                  >
+                    <BellRing size={18} />
+                  </span>
+                  <div className="min-w-0 flex-1 pt-0.5">
+                    <p className="truncate text-sm font-semibold tracking-tight">
+                      {reminder.title}
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <Clock size={11} />
+                        {formatDateTimePrefs(reminder.datetime)}
                       </span>
-                    )}
-                    {past && reminder.enabled && (
-                      <span className="text-red-400">{t("reminders.past")}</span>
-                    )}
+                      {reminder.repeat !== "none" && (
+                        <span className="chip border-amber-400/20 bg-amber-400/10 text-amber-300">
+                          <Repeat size={10} /> {t(REPEAT_LABEL[reminder.repeat])}
+                        </span>
+                      )}
+                      {overdue && (
+                        <span className="chip border-red-400/20 bg-red-500/10 text-red-400">
+                          {t("reminders.past")}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-2">
+                    <Toggle
+                      checked={reminder.enabled}
+                      onChange={(enabled) => void updateReminder(reminder.id, { enabled })}
+                      label={t("reminders.enabled")}
+                    />
+                    <div className="flex items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
+                      <IconButton
+                        label={t("common.edit")}
+                        onClick={() => {
+                          setEditing(reminder);
+                          setModalOpen(true);
+                        }}
+                      >
+                        <Pencil size={14} />
+                      </IconButton>
+                      <IconButton label={t("common.delete")} onClick={() => setDeleting(reminder)}>
+                        <Trash2 size={14} />
+                      </IconButton>
+                    </div>
                   </div>
                 </div>
-                <Toggle
-                  checked={reminder.enabled}
-                  onChange={(enabled) => void updateReminder(reminder.id, { enabled })}
-                  label={t("reminders.enabled")}
-                />
-                <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
-                  <IconButton
-                    label={t("common.edit")}
-                    onClick={() => {
-                      setEditing(reminder);
-                      setModalOpen(true);
-                    }}
-                  >
-                    <Pencil size={14} />
-                  </IconButton>
-                  <IconButton label={t("common.delete")} onClick={() => setDeleting(reminder)}>
-                    <Trash2 size={14} />
-                  </IconButton>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
+      </div>
 
       <ReminderModal
         open={modalOpen}

@@ -16,7 +16,7 @@ import { eventOccursOn } from "../lib/eventRecurrence";
 import { useT, type TKey } from "../lib/i18n";
 import {
   intlLocale,
-  formatDayLabel,
+  dateLocale,
   monthMatrix,
   weekDays,
   toISODate,
@@ -77,15 +77,33 @@ export function CalendarView() {
   const [deleting, setDeleting] = useState<CalendarEvent | null>(null);
 
   const today = todayISO();
-  const days = useMemo(
-    () =>
-      viewMode === "week"
-        ? weekDays(cursor)
-        : viewMode === "day"
-          ? [new Date(`${selected}T00:00:00`)]
-          : monthMatrix(cursor.getFullYear(), cursor.getMonth()),
-    [cursor, viewMode, selected],
-  );
+
+  const formatters = useMemo(() => {
+    const loc = intlLocale(lang);
+    return {
+      long: new Intl.DateTimeFormat(loc, { weekday: "long", day: "numeric", month: "long" }),
+      short: new Intl.DateTimeFormat(loc, { weekday: "short", day: "numeric", month: "short" }),
+      weekday: new Intl.DateTimeFormat(loc, { weekday: "short" }),
+    };
+  }, [lang]);
+
+  const longDay = (iso: string) => formatters.long.format(new Date(`${iso}T00:00:00`));
+  const shortDay = (iso: string) => formatters.short.format(new Date(`${iso}T00:00:00`));
+
+  const days = useMemo(() => {
+    if (viewMode === "week") return weekDays(cursor);
+    if (viewMode === "day") return [new Date(`${selected}T00:00:00`)];
+    const matrix = monthMatrix(cursor.getFullYear(), cursor.getMonth());
+    const weeks: Date[][] = [];
+    for (let i = 0; i < matrix.length; i += 7) weeks.push(matrix.slice(i, i + 7));
+    while (
+      weeks.length > 5 &&
+      weeks[weeks.length - 1].every((d) => d.getMonth() !== cursor.getMonth())
+    ) {
+      weeks.pop();
+    }
+    return weeks.flat();
+  }, [cursor, viewMode, selected]);
   const dayNames = t("calendar.weekdays").split(",");
 
   const eventsByDay = useMemo(() => {
@@ -185,7 +203,7 @@ export function CalendarView() {
     }
     return out
       .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
-      .slice(0, 7);
+      .slice(0, 8);
   }, [events, remindersByDay]);
 
   const summaryEvents = useMemo(() => {
@@ -243,12 +261,12 @@ export function CalendarView() {
     setCursor(viewMode === "month" ? new Date(d.getFullYear(), d.getMonth(), 1) : d);
   };
 
-  const headerLabel =
+  const monthLabel = cursor.toLocaleDateString(intlLocale(lang), { month: "long" });
+  const yearLabel = cursor.getFullYear();
+  const weekRangeLabel =
     viewMode === "week"
-      ? `${format(days[0], "d MMM")} – ${format(days[6], "d MMM yyyy")}`
-      : viewMode === "day"
-        ? formatDayLabel(selected, lang)
-        : cursor.toLocaleDateString(intlLocale(lang), { month: "long", year: "numeric" });
+      ? `${format(days[0], "d MMM", { locale: dateLocale(lang) })} – ${format(days[6], "d MMM yyyy", { locale: dateLocale(lang) })}`
+      : "";
 
   const openNew = (date?: string) => {
     setEditing(null);
@@ -271,75 +289,110 @@ export function CalendarView() {
         }
       />
 
-      <div className="mb-5 flex w-fit items-center gap-1 rounded-[14px] border border-white/[0.07] bg-white/[0.03] p-1">
-        <button
-          type="button"
-          onClick={() => setTab("calendar")}
-          className={`flex items-center gap-2 rounded-[10px] px-3.5 py-2 text-xs font-medium transition ${
-            tab === "calendar"
-              ? "bg-accent accent-fg shadow-[0_6px_18px_-8px_rgb(var(--c-accent))]"
-              : "text-muted hover:bg-white/[0.06] hover:text-content"
-          }`}
-        >
-          <CalendarDays size={14} />
-          {t("calendar.title")}
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab("reminders")}
-          className={`flex items-center gap-2 rounded-[10px] px-3.5 py-2 text-xs font-medium transition ${
-            tab === "reminders"
-              ? "bg-accent accent-fg shadow-[0_6px_18px_-8px_rgb(var(--c-accent))]"
-              : "text-muted hover:bg-white/[0.06] hover:text-content"
-          }`}
-        >
-          <BellRing size={14} />
-          {t("reminders.title")}
-          {activeReminders > 0 && (
-            <span
-              className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
-                tab === "reminders" ? "bg-black/15" : "bg-white/[0.08] text-muted"
-              }`}
-            >
-              {activeReminders}
-            </span>
-          )}
-        </button>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center gap-1 rounded-[16px] border border-white/[0.08] bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]">
+          <button
+            type="button"
+            onClick={() => setTab("calendar")}
+            className={`flex items-center gap-2 rounded-[11px] px-4 py-2.5 text-[13px] font-medium transition ${
+              tab === "calendar"
+                ? "bg-accent accent-fg shadow-[0_10px_24px_-12px_rgb(var(--c-accent)),inset_0_1px_0_rgb(255_255_255/0.25)]"
+                : "text-muted hover:bg-white/[0.06] hover:text-content"
+            }`}
+          >
+            <CalendarDays size={15} />
+            {t("calendar.title")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("reminders")}
+            className={`flex items-center gap-2 rounded-[11px] px-4 py-2.5 text-[13px] font-medium transition ${
+              tab === "reminders"
+                ? "bg-accent accent-fg shadow-[0_10px_24px_-12px_rgb(var(--c-accent)),inset_0_1px_0_rgb(255_255_255/0.25)]"
+                : "text-muted hover:bg-white/[0.06] hover:text-content"
+            }`}
+          >
+            <BellRing size={15} />
+            {t("reminders.title")}
+            {activeReminders > 0 && (
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                  tab === "reminders" ? "bg-black/15" : "bg-white/[0.08] text-muted"
+                }`}
+              >
+                {activeReminders}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
       {tab === "reminders" ? (
         <RemindersPanel />
       ) : (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_336px]">
-          <div className="card relative overflow-hidden p-5">
+        <div className="space-y-4">
+          <div className="card relative overflow-hidden">
             <div
               aria-hidden
-              className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-accent/10 blur-3xl"
+              className="pointer-events-none absolute -right-24 -top-32 h-80 w-80 rounded-full bg-accent/15 blur-3xl"
             />
-            <div className="relative">
-              <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-accent/80">
-                    {t("calendar.title")}
-                  </p>
-                  <h2 className="text-gradient mt-1 text-2xl font-semibold capitalize tracking-tight sm:text-[28px]">
-                    {headerLabel}
-                  </h2>
-                  <p className="mt-1 text-xs text-muted">
-                    {t("calendar.summary", {
-                      events: summaryEvents,
-                      reminders: summaryReminders,
-                    })}
-                  </p>
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -left-20 top-10 h-56 w-56 rounded-full bg-white/[0.035] blur-3xl"
+            />
+
+            <div className="relative border-b border-white/[0.07] px-5 pb-5 pt-5 sm:px-6">
+              <div className="flex flex-wrap items-end justify-between gap-4">
+                <div className="flex min-w-0 items-center gap-4">
+                  <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-[18px] border border-accent/25 bg-accent/10 text-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_16px_36px_-18px_rgb(var(--c-accent)/0.8)] sm:flex">
+                    <CalendarDays size={25} />
+                  </div>
+                  <div className="min-w-0">
+                    {viewMode === "month" ? (
+                      <div className="flex items-baseline gap-2.5">
+                        <h2 className="text-gradient text-3xl font-semibold leading-none tracking-tight first-letter:uppercase sm:text-4xl">
+                          {monthLabel}
+                        </h2>
+                        <span className="text-lg font-medium text-muted/80 sm:text-xl">
+                          {yearLabel}
+                        </span>
+                      </div>
+                    ) : (
+                      <h2 className="text-gradient truncate text-2xl font-semibold leading-tight tracking-tight first-letter:uppercase sm:text-3xl">
+                        {viewMode === "week" ? weekRangeLabel : longDay(selected)}
+                      </h2>
+                    )}
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent/10 px-2.5 py-1 text-[11px] font-medium text-accent">
+                        <span className="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_6px_rgb(var(--c-accent))]" />
+                        {t(
+                          summaryEvents === 1
+                            ? "calendar.eventsCountOne"
+                            : "calendar.eventsCount",
+                          { count: summaryEvents },
+                        )}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-1 text-[11px] font-medium text-amber-300">
+                        <BellRing size={11} />
+                        {t(
+                          summaryReminders === 1
+                            ? "calendar.remindersCountOne"
+                            : "calendar.remindersCount",
+                          { count: summaryReminders },
+                        )}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+
+                <div className="flex flex-wrap items-center gap-2">
                   <div className="segmented">
                     {(["month", "week", "day"] as ViewMode[]).map((mode) => (
                       <button
                         key={mode}
                         type="button"
                         onClick={() => switchView(mode)}
-                        className={`segmented-item ${viewMode === mode ? "active active-accent" : ""}`}
+                        className={`segmented-item !px-3.5 !py-2 text-[12px] ${viewMode === mode ? "active active-accent" : ""}`}
                       >
                         {mode === "month"
                           ? t("calendar.month")
@@ -349,14 +402,14 @@ export function CalendarView() {
                       </button>
                     ))}
                   </div>
-                  <div className="flex items-center gap-0.5 rounded-[12px] border border-white/[0.07] bg-white/[0.03] p-0.5">
+                  <div className="flex items-center gap-1 rounded-[12px] border border-white/[0.08] bg-black/20 p-1 shadow-[inset_0_1px_2px_rgb(0_0_0/0.25)]">
                     <IconButton label={t("calendar.prev")} onClick={() => changeRange(-1)}>
                       <ChevronLeft size={17} />
                     </IconButton>
                     <button
                       type="button"
                       onClick={goToday}
-                      className="rounded-[9px] px-2.5 py-1.5 text-xs font-medium text-muted transition hover:bg-white/[0.07] hover:text-content"
+                      className="h-8 rounded-[9px] border border-white/[0.1] bg-white/[0.06] px-3 text-xs font-medium text-content shadow-[inset_0_1px_0_rgb(255_255_255/0.08)] transition hover:border-white/[0.2] hover:bg-white/[0.11] active:scale-95"
                     >
                       {t("calendar.today")}
                     </button>
@@ -366,15 +419,17 @@ export function CalendarView() {
                   </div>
                 </div>
               </div>
+            </div>
 
+            <div className="relative p-4 sm:p-5">
               {viewMode === "day" ? (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {selectedItems.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center rounded-[18px] border border-dashed border-white/[0.1] py-14 text-center">
-                      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-[16px] border border-white/[0.1] bg-white/[0.05] text-accent">
-                        <CalendarDays size={20} />
+                    <div className="flex flex-col items-center justify-center rounded-[20px] border border-dashed border-white/[0.1] py-16 text-center">
+                      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-[18px] border border-white/[0.1] bg-white/[0.05] text-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.1),0_14px_34px_-16px_rgb(var(--c-accent)/0.65)]">
+                        <CalendarDays size={23} />
                       </div>
-                      <p className="text-sm font-medium">{t("calendar.noEvents")}</p>
+                      <p className="text-[15px] font-medium">{t("calendar.noEvents")}</p>
                       <p className="mt-1 max-w-xs text-xs text-muted">
                         {t("calendar.noEventsHint")}
                       </p>
@@ -387,103 +442,132 @@ export function CalendarView() {
                       </Button>
                     </div>
                   ) : (
-                    selectedItems.map((item) =>
-                      item.reminder && item.reminderItem ? (
-                        <div
-                          key={item.key}
-                          className="flex items-start gap-3 rounded-[16px] border border-amber-400/20 bg-amber-400/[0.05] p-4"
-                        >
-                          <span className="flex h-11 w-14 shrink-0 flex-col items-center justify-center rounded-[11px] bg-amber-400/10 text-amber-300">
-                            <BellRing size={13} />
-                            <span className="mt-0.5 text-[10px] font-semibold tabular-nums">
-                              {item.time}
+                    <>
+                      {selectedItems.map((item) =>
+                        item.reminder && item.reminderItem ? (
+                          <div
+                            key={item.key}
+                            className="relative flex items-start gap-3 overflow-hidden rounded-[18px] border border-amber-400/20 bg-gradient-to-b from-amber-400/[0.09] to-amber-400/[0.02] p-4"
+                          >
+                            <span
+                              aria-hidden
+                              className="absolute inset-y-0 left-0 w-1 bg-amber-400/80"
+                            />
+                            <span className="ml-1 flex h-14 w-16 shrink-0 flex-col items-center justify-center rounded-[12px] border border-amber-400/20 bg-amber-400/10 text-amber-300">
+                              <BellRing size={15} />
+                              <span className="mt-1 text-[11px] font-semibold tabular-nums leading-none">
+                                {item.time}
+                              </span>
                             </span>
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium">{item.title}</p>
-                            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
-                              <span>{t("reminders.reminderTitle")}</span>
-                              {item.reminderItem.repeat !== "none" && (
-                                <span className="chip">
-                                  <Repeat size={10} />
-                                  {t(REPEAT_LABEL[item.reminderItem.repeat])}
+                            <div className="min-w-0 flex-1 pt-0.5">
+                              <p className="text-[15px] font-semibold tracking-tight">
+                                {item.title}
+                              </p>
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                <span className="chip border-amber-400/20 bg-amber-400/10 text-amber-300">
+                                  {t("reminders.reminderTitle")}
+                                </span>
+                                {item.reminderItem.repeat !== "none" && (
+                                  <span className="chip">
+                                    <Repeat size={10} />
+                                    {t(REPEAT_LABEL[item.reminderItem.repeat])}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <Button
+                              variant="outline"
+                              className="!px-3 !py-1.5 text-[11px]"
+                              onClick={() => setTab("reminders")}
+                            >
+                              {t("common.edit")}
+                            </Button>
+                          </div>
+                        ) : item.event ? (
+                          <div
+                            key={item.key}
+                            className="group relative flex items-start gap-3 overflow-hidden rounded-[18px] border border-white/[0.08] bg-gradient-to-b from-white/[0.05] to-white/[0.02] p-4 transition hover:border-white/[0.18] hover:from-white/[0.075] hover:to-white/[0.03]"
+                          >
+                            <span
+                              aria-hidden
+                              className="absolute inset-y-0 left-0 w-1"
+                              style={{
+                                backgroundColor: item.color,
+                                boxShadow: `0 0 18px ${item.color}`,
+                              }}
+                            />
+                            <span className="ml-1 flex h-14 w-16 shrink-0 flex-col items-center justify-center rounded-[12px] border border-white/[0.07] bg-black/15">
+                              <span
+                                className="text-[13px] font-semibold tabular-nums leading-none"
+                                style={{ color: item.color }}
+                              >
+                                {item.event.startTime}
+                              </span>
+                              {item.event.endTime && (
+                                <span className="mt-1 text-[10px] tabular-nums leading-none text-muted/80">
+                                  {item.event.endTime}
                                 </span>
                               )}
-                            </p>
-                          </div>
-                          <Button
-                            variant="outline"
-                            className="!px-2.5 !py-1.5 text-[11px]"
-                            onClick={() => setTab("reminders")}
-                          >
-                            {t("common.edit")}
-                          </Button>
-                        </div>
-                      ) : item.event ? (
-                        <div
-                          key={item.key}
-                          className="group flex items-start gap-3 rounded-[16px] border border-white/[0.08] bg-white/[0.03] p-4 transition hover:border-white/[0.16]"
-                        >
-                          <span
-                            className="mt-1 h-3 w-3 shrink-0 rounded-full"
-                            style={{
-                              backgroundColor: item.color,
-                              boxShadow: `0 0 10px ${item.color}`,
-                            }}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-medium">{item.title}</p>
-                            <p className="mt-0.5 flex items-center gap-1 text-xs text-muted tabular-nums">
-                              <Clock size={12} />
-                              {item.event.startTime}
-                              {item.event.endTime ? ` – ${item.event.endTime}` : ""}
-                            </p>
-                            {item.event.description && (
-                              <p className="mt-1.5 text-xs leading-relaxed text-muted">
-                                {item.event.description}
+                            </span>
+                            <div className="min-w-0 flex-1 pt-0.5">
+                              <p className="text-[15px] font-semibold tracking-tight">
+                                {item.event.title}
                               </p>
-                            )}
-                            {item.event.recurrence && item.event.recurrence !== "none" && (
-                              <span className="chip mt-2">
-                                <Repeat size={10} />
-                                {t(
-                                  item.event.recurrence === "daily"
-                                    ? "calendar.recurrenceDaily"
-                                    : item.event.recurrence === "weekly"
-                                      ? "calendar.recurrenceWeekly"
-                                      : item.event.recurrence === "monthly"
-                                        ? "calendar.recurrenceMonthly"
-                                        : "calendar.recurrenceYearly",
-                                )}
-                              </span>
-                            )}
+                              {item.event.description && (
+                                <p className="mt-1 text-[13px] leading-relaxed text-muted">
+                                  {item.event.description}
+                                </p>
+                              )}
+                              {item.event.recurrence && item.event.recurrence !== "none" && (
+                                <span className="chip mt-2">
+                                  <Repeat size={10} />
+                                  {t(
+                                    item.event.recurrence === "daily"
+                                      ? "calendar.recurrenceDaily"
+                                      : item.event.recurrence === "weekly"
+                                        ? "calendar.recurrenceWeekly"
+                                        : item.event.recurrence === "monthly"
+                                          ? "calendar.recurrenceMonthly"
+                                          : "calendar.recurrenceYearly",
+                                  )}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
+                              <IconButton
+                                label={t("common.edit")}
+                                onClick={() => {
+                                  if (item.event) {
+                                    setEditing(item.event);
+                                    setModalOpen(true);
+                                  }
+                                }}
+                              >
+                                <Pencil size={14} />
+                              </IconButton>
+                              <IconButton
+                                label={t("common.delete")}
+                                onClick={() => item.event && setDeleting(item.event)}
+                              >
+                                <Trash2 size={14} />
+                              </IconButton>
+                            </div>
                           </div>
-                          <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
-                            <IconButton
-                              label={t("common.edit")}
-                              onClick={() => {
-                                if (item.event) {
-                                  setEditing(item.event);
-                                  setModalOpen(true);
-                                }
-                              }}
-                            >
-                              <Pencil size={14} />
-                            </IconButton>
-                            <IconButton
-                              label={t("common.delete")}
-                              onClick={() => item.event && setDeleting(item.event)}
-                            >
-                              <Trash2 size={14} />
-                            </IconButton>
-                          </div>
-                        </div>
-                      ) : null,
-                    )
+                        ) : null,
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => openNew(selected)}
+                        className="flex w-full items-center justify-center gap-2 rounded-[16px] border border-dashed border-white/[0.12] py-3.5 text-xs font-medium text-muted transition hover:border-accent/45 hover:bg-accent/[0.04] hover:text-content"
+                      >
+                        <Plus size={14} />
+                        {t("calendar.newEvent")}
+                      </button>
+                    </>
                   )}
                 </div>
               ) : viewMode === "week" ? (
-                <div className="grid grid-cols-7 gap-2">
+                <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
                   {days.map((day, i) => {
                     const iso = toISODate(day);
                     const isToday = iso === today;
@@ -494,35 +578,42 @@ export function CalendarView() {
                         key={iso}
                         onClick={() => setSelected(iso)}
                         onDoubleClick={() => openNew(iso)}
-                        className={`flex min-h-[320px] min-w-[104px] cursor-pointer flex-col rounded-[16px] border p-2 transition ${
+                        className={`group flex min-h-[340px] min-w-0 cursor-pointer flex-col rounded-[16px] border p-2 transition sm:min-w-[110px] sm:p-2.5 ${
                           isToday
-                            ? "border-accent/35 bg-accent/[0.055]"
+                            ? "border-accent/45 bg-gradient-to-b from-accent/[0.13] to-accent/[0.025] shadow-[inset_0_1px_0_rgb(255_255_255/0.07),0_18px_40px_-28px_rgb(var(--c-accent)/0.65)]"
                             : isSelected
-                              ? "border-accent/45 bg-accent/[0.04]"
-                              : "border-white/[0.06] bg-white/[0.02] hover:border-white/[0.13] hover:bg-white/[0.045]"
+                              ? "border-accent/50 bg-accent/[0.05] ring-1 ring-accent/25"
+                              : "border-white/[0.06] bg-gradient-to-b from-white/[0.035] to-white/[0.012] hover:border-white/[0.15] hover:from-white/[0.065] hover:to-white/[0.025]"
                         }`}
                       >
-                        <div className="mb-3 text-center">
+                        <div className="mb-3 flex flex-col items-center gap-1.5">
                           <p
-                            className={`text-[10px] font-semibold uppercase tracking-[0.12em] ${
-                              isToday ? "text-accent" : "text-muted/80"
+                            className={`text-[10px] font-bold uppercase tracking-[0.14em] ${
+                              isToday ? "text-accent" : "text-muted/75"
                             }`}
                           >
-                            {dayNames[i] ?? format(day, "EEE")}
+                            {dayNames[i] ?? format(day, "EEE", { locale: dateLocale(lang) })}
                           </p>
                           <span
-                            className={`mx-auto mt-1.5 flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold ${
+                            className={`flex h-10 w-10 items-center justify-center rounded-full text-[15px] font-semibold ${
                               isToday
-                                ? "bg-accent accent-fg shadow-[0_6px_16px_-6px_rgb(var(--c-accent))]"
+                                ? "bg-accent accent-fg shadow-[0_8px_20px_-8px_rgb(var(--c-accent))]"
                                 : "text-content"
                             }`}
                           >
                             {day.getDate()}
                           </span>
+                          {isToday && (
+                            <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-accent">
+                              {t("calendar.today")}
+                            </span>
+                          )}
                         </div>
-                        <div className="flex-1 space-y-1.5">
+                        <div className="flex flex-1 flex-col gap-1.5">
                           {items.length === 0 ? (
-                            <p className="pt-6 text-center text-[10px] text-muted/45">—</p>
+                            <div className="flex flex-1 items-center justify-center">
+                              <span className="text-[11px] text-muted/35">—</span>
+                            </div>
                           ) : (
                             items.map((item) =>
                               item.reminder ? (
@@ -534,9 +625,9 @@ export function CalendarView() {
                                     setSelected(iso);
                                     setTab("reminders");
                                   }}
-                                  className="w-full rounded-[10px] border border-amber-400/25 bg-amber-400/[0.08] px-2 py-1.5 text-left transition hover:bg-amber-400/[0.15]"
+                                  className="w-full rounded-[10px] border border-amber-400/25 bg-amber-400/[0.09] px-2 py-1.5 text-left transition hover:bg-amber-400/[0.16]"
                                 >
-                                  <p className="flex items-center gap-1.5 truncate text-[11px] font-medium text-amber-300">
+                                  <p className="flex items-center gap-1.5 truncate text-[11px] font-semibold text-amber-300">
                                     <BellRing size={11} className="shrink-0" />
                                     <span className="truncate">{item.title}</span>
                                   </p>
@@ -555,14 +646,14 @@ export function CalendarView() {
                                       setModalOpen(true);
                                     }
                                   }}
-                                  className="w-full rounded-[10px] border-l-2 px-2 py-1.5 text-left transition hover:brightness-125"
+                                  className="w-full rounded-[10px] border-l-[3px] px-2 py-1.5 text-left transition hover:brightness-125"
                                   style={{
-                                    backgroundColor: `${item.color}1c`,
+                                    backgroundColor: `${item.color}20`,
                                     borderLeftColor: item.color,
                                   }}
                                 >
                                   <p
-                                    className="truncate text-[11px] font-medium"
+                                    className="truncate text-[11px] font-semibold"
                                     style={{ color: item.color }}
                                   >
                                     {item.title}
@@ -575,6 +666,10 @@ export function CalendarView() {
                               ),
                             )
                           )}
+                          <span className="mt-auto hidden items-center justify-center gap-1 rounded-[9px] border border-dashed border-white/[0.1] py-1.5 text-[10px] text-muted/60 opacity-0 transition group-hover:opacity-100 sm:flex">
+                            <Plus size={10} />
+                            {t("calendar.newEvent")}
+                          </span>
                         </div>
                       </div>
                     );
@@ -582,17 +677,17 @@ export function CalendarView() {
                 </div>
               ) : (
                 <div>
-                  <div className="mb-1.5 grid grid-cols-7 gap-1.5">
+                  <div className="mb-2 grid grid-cols-7 gap-1.5 sm:gap-2">
                     {dayNames.map((name) => (
                       <div
                         key={name}
-                        className="py-1 text-center text-[10px] font-semibold uppercase tracking-[0.14em] text-muted/75"
+                        className="rounded-[10px] border border-white/[0.045] bg-white/[0.025] py-2 text-center text-[10px] font-semibold uppercase tracking-[0.16em] text-muted/80"
                       >
                         {name}
                       </div>
                     ))}
                   </div>
-                  <div className="grid grid-cols-7 gap-1.5">
+                  <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
                     {days.map((day) => {
                       const iso = toISODate(day);
                       const inMonth = day.getMonth() === cursor.getMonth();
@@ -605,47 +700,55 @@ export function CalendarView() {
                           type="button"
                           onClick={() => setSelected(iso)}
                           onDoubleClick={() => openNew(iso)}
-                          className={`group relative flex min-h-[116px] flex-col rounded-[14px] border p-2 text-left transition-all ${
+                          className={`group relative flex min-h-[108px] flex-col rounded-[16px] border p-2 text-left transition-all duration-200 sm:min-h-[124px] sm:p-2.5 ${
                             isSelected
-                              ? "border-accent/50 bg-accent/[0.06] shadow-[0_0_0_1px_rgb(var(--c-accent)/0.25)]"
+                              ? "border-accent/60 bg-accent/[0.07] shadow-[0_0_0_1px_rgb(var(--c-accent)/0.35),0_20px_40px_-26px_rgb(var(--c-accent)/0.75)]"
                               : isToday
-                                ? "border-accent/25 bg-accent/[0.03] hover:bg-accent/[0.06]"
-                                : "border-white/[0.05] bg-white/[0.018] hover:border-white/[0.12] hover:bg-white/[0.05]"
-                          } ${inMonth ? "" : "opacity-35 hover:opacity-70"}`}
+                                ? "border-accent/35 bg-gradient-to-b from-accent/[0.11] to-accent/[0.025] shadow-[inset_0_1px_0_rgb(255_255_255/0.06)] hover:from-accent/[0.15]"
+                                : inMonth
+                                  ? "border-white/[0.06] bg-gradient-to-b from-white/[0.04] to-white/[0.015] hover:border-white/[0.16] hover:from-white/[0.075] hover:to-white/[0.03]"
+                                  : "border-white/[0.035] bg-transparent opacity-50 hover:border-white/[0.1] hover:bg-white/[0.02] hover:opacity-80"
+                          }`}
                         >
-                          <div className="mb-1.5 flex items-center justify-between">
+                          <div className="mb-1.5 flex items-start justify-between gap-1">
                             <span
-                              className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-medium transition ${
+                              className={`flex h-7 w-7 items-center justify-center rounded-full text-[12px] font-semibold transition sm:h-8 sm:w-8 sm:text-[13px] ${
                                 isToday
-                                  ? "bg-accent accent-fg font-semibold shadow-[0_4px_12px_-4px_rgb(var(--c-accent))]"
+                                  ? "bg-accent accent-fg shadow-[0_8px_18px_-8px_rgb(var(--c-accent))]"
                                   : isSelected
-                                    ? "bg-white/[0.1] text-content"
-                                    : "text-content/90"
+                                    ? "bg-white/[0.12] text-content"
+                                    : inMonth
+                                      ? "text-content/90 group-hover:bg-white/[0.07]"
+                                      : "text-muted/70"
                               }`}
                             >
                               {day.getDate()}
                             </span>
-                            {isToday && (
-                              <span className="text-[9px] font-semibold uppercase tracking-wider text-accent">
+                            {isToday ? (
+                              <span className="mt-1 hidden rounded-full bg-accent/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-accent sm:inline-flex">
                                 {t("calendar.today")}
+                              </span>
+                            ) : (
+                              <span className="mt-1 flex h-5 w-5 items-center justify-center rounded-full bg-white/[0.07] text-muted opacity-0 transition group-hover:opacity-100">
+                                <Plus size={11} />
                               </span>
                             )}
                           </div>
-                          <div className="flex-1 space-y-1 overflow-hidden">
+                          <div className="flex flex-1 flex-col gap-1 overflow-hidden">
                             {items.slice(0, 3).map((item) => (
                               <div
                                 key={item.key}
-                                className="flex items-center gap-1.5 truncate rounded-[7px] border-l-2 px-1.5 py-[3px] text-[10px] font-medium leading-tight"
+                                className="flex items-center gap-1.5 overflow-hidden rounded-[8px] border-l-[3px] px-1.5 py-1 text-[10px] font-semibold leading-none sm:text-[11px]"
                                 style={{
-                                  backgroundColor: `${item.color}1c`,
+                                  backgroundColor: `${item.color}20`,
                                   borderLeftColor: item.color,
                                   color: item.color,
                                 }}
                               >
                                 {item.reminder ? (
-                                  <BellRing size={9} className="shrink-0" />
+                                  <BellRing size={10} className="shrink-0" />
                                 ) : (
-                                  <span className="shrink-0 tabular-nums opacity-80">
+                                  <span className="shrink-0 tabular-nums font-medium opacity-75">
                                     {item.time}
                                   </span>
                                 )}
@@ -653,9 +756,9 @@ export function CalendarView() {
                               </div>
                             ))}
                             {items.length > 3 && (
-                              <p className="px-1.5 text-[10px] font-medium text-muted">
-                                +{items.length - 3}
-                              </p>
+                              <span className="mt-auto inline-flex w-fit items-center rounded-[7px] bg-white/[0.055] px-1.5 py-1 text-[10px] font-semibold leading-none text-muted transition group-hover:bg-white/[0.09] group-hover:text-content">
+                                {t("calendar.moreItems", { count: items.length - 3 })}
+                              </span>
                             )}
                           </div>
                         </button>
@@ -667,25 +770,35 @@ export function CalendarView() {
             </div>
           </div>
 
-          <div className="space-y-4">
-            <div className="card p-4">
-              <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="card flex flex-col p-5">
+              <div className="mb-4 flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted/70">
+                  <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted/70">
+                    <CalendarDays size={13} className="text-accent" />
                     {t("calendar.agenda")}
                   </p>
-                  <p className="mt-0.5 truncate text-sm font-semibold capitalize">
-                    {formatDayLabel(selected, lang)}
+                  <p className="mt-1 truncate text-lg font-semibold tracking-tight first-letter:uppercase">
+                    {longDay(selected)}
                   </p>
                 </div>
-                <IconButton label={t("calendar.newEvent")} onClick={() => openNew(selected)}>
-                  <Plus size={16} />
-                </IconButton>
+                <Button
+                  variant="outline"
+                  icon={<Plus size={14} />}
+                  className="!px-3 !py-1.5 text-xs"
+                  onClick={() => openNew(selected)}
+                >
+                  {t("calendar.newEvent")}
+                </Button>
               </div>
               {selectedItems.length === 0 ? (
-                <p className="rounded-[12px] border border-dashed border-white/[0.08] py-5 text-center text-xs text-muted">
-                  {t("calendar.noEvents")}
-                </p>
+                <div className="flex flex-1 flex-col items-center justify-center rounded-[16px] border border-dashed border-white/[0.09] py-8 text-center">
+                  <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-[14px] border border-white/[0.08] bg-white/[0.04] text-muted">
+                    <CalendarDays size={18} />
+                  </div>
+                  <p className="text-sm font-medium">{t("calendar.noEvents")}</p>
+                  <p className="mt-1 text-xs text-muted">{t("calendar.noEventsHint")}</p>
+                </div>
               ) : (
                 <div className="space-y-2">
                   {selectedItems.map((item) =>
@@ -694,10 +807,10 @@ export function CalendarView() {
                         key={item.key}
                         type="button"
                         onClick={() => setTab("reminders")}
-                        className="flex w-full items-start gap-2.5 rounded-[12px] border border-amber-400/20 bg-amber-400/[0.06] p-2.5 text-left transition hover:bg-amber-400/[0.12]"
+                        className="flex w-full items-start gap-3 rounded-[14px] border border-amber-400/20 bg-amber-400/[0.06] p-3 text-left transition hover:border-amber-400/40 hover:bg-amber-400/[0.13]"
                       >
-                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] bg-amber-400/15 text-amber-300">
-                          <BellRing size={13} />
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-amber-400/15 text-amber-300">
+                          <BellRing size={15} />
                         </span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[13px] font-medium">{item.title}</p>
@@ -712,29 +825,29 @@ export function CalendarView() {
                     ) : item.event ? (
                       <div
                         key={item.key}
-                        className="group flex items-start gap-2.5 rounded-[12px] border border-white/[0.06] bg-white/[0.04] p-2.5 transition hover:border-white/[0.14]"
+                        className="group flex items-start gap-3 rounded-[14px] border border-white/[0.06] bg-white/[0.035] p-3 transition hover:border-white/[0.15] hover:bg-white/[0.055]"
                       >
                         <span
-                          className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px]"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px]"
                           style={{ backgroundColor: `${item.color}22` }}
                         >
                           <span
-                            className="h-2 w-2 rounded-full"
+                            className="h-2.5 w-2.5 rounded-full"
                             style={{
                               backgroundColor: item.color,
-                              boxShadow: `0 0 8px ${item.color}`,
+                              boxShadow: `0 0 10px ${item.color}`,
                             }}
                           />
                         </span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-[13px] font-medium">{item.title}</p>
                           <p className="mt-0.5 flex items-center gap-1 text-[11px] tabular-nums text-muted">
-                            <Clock size={10} />
+                            <Clock size={11} />
                             {item.time}
                             {item.endTime ? ` – ${item.endTime}` : ""}
                           </p>
                           {item.event.description && (
-                            <p className="mt-1 line-clamp-2 text-[11px] text-muted">
+                            <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-muted">
                               {item.event.description}
                             </p>
                           )}
@@ -765,41 +878,75 @@ export function CalendarView() {
               )}
             </div>
 
-            <div className="card p-4">
-              <p className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted/70">
-                <CalendarDays size={14} className="text-accent" />
-                {t("calendar.upcoming")}
-              </p>
+            <div className="card flex flex-col p-5">
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div>
+                  <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted/70">
+                    <Clock size={13} className="text-accent" />
+                    {t("calendar.upcoming")}
+                  </p>
+                  <p className="mt-1 text-lg font-semibold tracking-tight">
+                    {t("calendar.upcomingRange")}
+                  </p>
+                </div>
+              </div>
               {upcoming.length === 0 ? (
-                <p className="py-3 text-center text-xs text-muted">
-                  {t("calendar.noEventsHint")}
-                </p>
+                <div className="flex flex-1 flex-col items-center justify-center rounded-[16px] border border-dashed border-white/[0.09] py-8 text-center">
+                  <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-[14px] border border-white/[0.08] bg-white/[0.04] text-muted">
+                    <Clock size={18} />
+                  </div>
+                  <p className="max-w-xs text-xs text-muted">{t("calendar.noEventsHint")}</p>
+                </div>
               ) : (
                 <div className="space-y-1">
-                  {upcoming.map((item) => (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => selectDate(item.date)}
-                      className="flex w-full items-center gap-2 rounded-[10px] px-2 py-1.5 text-left text-xs transition hover:bg-hover"
-                    >
-                      {item.reminder ? (
-                        <BellRing size={12} className="shrink-0 text-amber-400" />
-                      ) : (
+                  {upcoming.map((item) => {
+                    const d = new Date(`${item.date}T00:00:00`);
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => selectDate(item.date)}
+                        className="group flex w-full items-center gap-3 rounded-[13px] border border-transparent px-2 py-1.5 text-left transition hover:border-white/[0.08] hover:bg-white/[0.05]"
+                      >
                         <span
-                          className="h-2 w-2 shrink-0 rounded-full"
+                          className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-[11px] border"
                           style={{
-                            backgroundColor: item.color,
-                            boxShadow: `0 0 6px ${item.color}`,
+                            backgroundColor: `${item.color}1a`,
+                            borderColor: `${item.color}40`,
+                            color: item.color,
                           }}
-                        />
-                      )}
-                      <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                      <span className="shrink-0 text-[10px] tabular-nums text-muted">
-                        {formatDayLabel(item.date, lang)} · {item.time}
-                      </span>
-                    </button>
-                  ))}
+                        >
+                          <span className="text-[8px] font-bold uppercase leading-none tracking-wide opacity-80">
+                            {formatters.weekday
+                              .format(d)
+                              .replace(".", "")
+                              .slice(0, 3)}
+                          </span>
+                          <span className="mt-0.5 text-[14px] font-semibold leading-none">
+                            {d.getDate()}
+                          </span>
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5">
+                            {item.reminder && (
+                              <BellRing size={11} className="shrink-0 text-amber-400" />
+                            )}
+                            <span className="truncate text-[13px] font-medium">
+                              {item.title}
+                            </span>
+                          </span>
+                          <span className="mt-0.5 block text-[11px] tabular-nums text-muted">
+                            {shortDay(item.date)} · {item.time}
+                          </span>
+                        </span>
+                        {item.reminder && (
+                          <span className="shrink-0 rounded-full border border-amber-400/20 bg-amber-400/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-300">
+                            {t("reminders.reminderTitle")}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>

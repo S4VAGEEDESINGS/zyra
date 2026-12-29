@@ -847,6 +847,12 @@ const pt: Record<string, string> = {
   "update.notifyTitle": "Atualização disponível",
   "update.notifyBody": "ZYRA v{version} está pronta. Abre o ZYRA para a instalar.",
   "calendar.summary": "{events} eventos · {reminders} lembretes",
+  "calendar.eventsCount": "{count} eventos",
+  "calendar.remindersCount": "{count} lembretes",
+  "calendar.moreItems": "+{count} mais",
+  "calendar.eventsCountOne": "1 evento",
+  "calendar.remindersCountOne": "1 lembrete",
+  "calendar.upcomingRange": "Próximos 21 dias",
 };
 
 export default pt;
