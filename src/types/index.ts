@@ -185,6 +185,7 @@ export interface DailyHabit {
   id: string;
   name: string;
   color: string;
+  days?: number[];
   createdAt: string;
   updatedAt: string;
 }

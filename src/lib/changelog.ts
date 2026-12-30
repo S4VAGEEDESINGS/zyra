@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.12";
+export const APP_VERSION = "2.1.13";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,28 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.13",
+    date: "2026-12-30",
+    changes: [
+      c(
+        "improved",
+        "Goals section redesigned: goals and daily goals now live on the same page with a stats overview, richer goal cards (deadlines, milestones, quick progress) and a polished weekly tracker.",
+        "Apartado Metas rediseñado: metas y objetivos diarios ahora se ven juntos en la misma página con un resumen de estadísticas, tarjetas de meta más completas (fechas límite, hitos, progreso rápido) y un registro semanal más pulido.",
+        "Section Objectifs repensée : objectifs et objectifs quotidiens sont désormais sur la même page avec un aperçu statistique, des cartes d'objectif enrichies (échéances, jalons, progression rapide) et un suivi hebdomadaire soigné.",
+        "Zielbereich neu gestaltet: Ziele und Tagesziele erscheinen jetzt auf derselben Seite mit einer Statistikübersicht, reicheren Zielkarten (Fristen, Meilensteine, schneller Fortschritt) und einem aufgewerteten Wochen-Tracker.",
+        "Seção Metas redesenhada: metas e objetivos diários agora ficam na mesma página com um resumo de estatísticas, cartões de meta mais completos (prazos, marcos, progresso rápido) e um acompanhamento semanal refinado.",
+      ),
+      c(
+        "new",
+        "Daily goals now have an active-days schedule: choose which weekdays each habit applies to, and only scheduled days can be checked off (rest days are shown muted).",
+        "Los objetivos diarios ahora tienen días activos: elige qué días de la semana aplica cada hábito y solo se pueden marcar los días activos (los días de descanso se muestran apagados).",
+        "Les objectifs quotidiens ont désormais des jours actifs : choisissez les jours de la semaine de chaque habitude et seuls les jours actifs peuvent être cochés (les jours de repos sont grisés).",
+        "Tagesziele haben jetzt aktive Tage: Wähle die Wochentage für jede Gewohnheit, und nur aktive Tage können abgehakt werden (Ruhetage werden gedimmt angezeigt).",
+        "Os objetivos diários agora têm dias ativos: escolha os dias da semana de cada hábito e só os dias ativos podem ser marcados (os dias de descanso aparecem apagados).",
+      ),
+    ],
+  },
   {
     version: "2.1.12",
     date: "2026-12-30",

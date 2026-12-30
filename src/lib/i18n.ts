@@ -981,6 +981,21 @@ const en = {
   "goals.noHabitsHint": "Create a daily habit and check it off each day.",
   "goals.deleteHabitConfirm": "Delete this habit and its history?",
   "goals.today": "Today",
+  "goals.sectionGoals": "Goals",
+  "goals.sectionHabits": "Daily goals",
+  "goals.schedule": "Active days",
+  "goals.scheduleHint": "Only active days can be checked off.",
+  "goals.editHabit": "Edit habit",
+  "goals.restDay": "Rest day",
+  "goals.statActive": "Active goals",
+  "goals.statDone": "Completed",
+  "goals.statHabits": "Daily goals",
+  "goals.statToday": "Today",
+  "goals.todayCount": "{done} of {total}",
+  "goals.daysLeft": "{days} days left",
+  "goals.dueToday": "Due today",
+  "goals.overdue": "Overdue",
+  "goals.allDays": "Every day",
 } as const;
 
 export type TKey = keyof typeof en;
@@ -1943,6 +1958,21 @@ const es: Dict = {
   "goals.noHabitsHint": "Crea un hábito diario y márcalo cada día.",
   "goals.deleteHabitConfirm": "¿Eliminar este hábito y su historial?",
   "goals.today": "Hoy",
+  "goals.sectionGoals": "Metas",
+  "goals.sectionHabits": "Objetivos diarios",
+  "goals.schedule": "Días activos",
+  "goals.scheduleHint": "Solo se pueden marcar los días activos.",
+  "goals.editHabit": "Editar hábito",
+  "goals.restDay": "Día de descanso",
+  "goals.statActive": "Metas activas",
+  "goals.statDone": "Completadas",
+  "goals.statHabits": "Objetivos diarios",
+  "goals.statToday": "Hoy",
+  "goals.todayCount": "{done} de {total}",
+  "goals.daysLeft": "Quedan {days} días",
+  "goals.dueToday": "Vence hoy",
+  "goals.overdue": "Vencida",
+  "goals.allDays": "Todos los días",
 };
 
 const fr: Dict = frLocale as Dict;
