@@ -1,6 +1,5 @@
 import {
   LayoutDashboard,
-  CheckSquare,
   FolderKanban,
   CalendarDays,
   NotebookPen,
@@ -38,7 +37,6 @@ const GROUPS: { label: TKey; items: NavItem[] }[] = [
     label: "nav.sectionWorkspace",
     items: [
       { id: "dashboard", icon: LayoutDashboard, label: "nav.dashboard", accent: "#f87171" },
-      { id: "tasks", icon: CheckSquare, label: "nav.tasks", accent: "#34d399" },
       { id: "projects", icon: FolderKanban, label: "nav.projects", accent: "#38bdf8" },
       { id: "calendar", icon: CalendarDays, label: "nav.calendar", accent: "#a78bfa" },
       { id: "notes", icon: NotebookPen, label: "nav.notes", accent: "#fbbf24" },

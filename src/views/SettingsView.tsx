@@ -76,7 +76,6 @@ const SHORTCUT_LABELS: Record<ShortcutAction, TKey> = {
   toggleSidebar: "sc.toggleSidebar",
   focusMode: "sc.focusMode",
   dashboard: "sc.dashboard",
-  tasks: "sc.tasks",
   calendar: "sc.calendar",
   notes: "sc.notes",
 };
@@ -176,7 +175,7 @@ export function SettingsView() {
   const [pinConfirm, setPinConfirm] = useState("");
   const [pinError, setPinError] = useState<TKey | null>(null);
   const [autostart, setAutostart] = useState(false);
-  const [appVersion, setAppVersion] = useState("2.1.5");
+  const [appVersion, setAppVersion] = useState("2.1.6");
   const updateStatus = useUpdateStore((s) => s.status);
   const updateVersion = useUpdateStore((s) => s.version);
   const updateProgress = useUpdateStore((s) => s.progress);

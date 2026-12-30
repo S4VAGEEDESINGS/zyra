@@ -9,7 +9,6 @@ import type { SectionId } from "../types";
 const VIEW_LABEL: Record<SectionId, TKey> = {
   dashboard: "nav.dashboard",
   personalize: "nav.personalize",
-  tasks: "nav.tasks",
   projects: "nav.projects",
   calendar: "nav.calendar",
   notes: "nav.notes",

@@ -4,7 +4,6 @@ export const SHORTCUT_ACTIONS = [
   "toggleSidebar",
   "focusMode",
   "dashboard",
-  "tasks",
   "calendar",
   "notes",
 ] as const;
@@ -17,9 +16,8 @@ export const DEFAULT_SHORTCUTS: Record<ShortcutAction, string> = {
   toggleSidebar: "Ctrl+B",
   focusMode: "Ctrl+Shift+F",
   dashboard: "Ctrl+1",
-  tasks: "Ctrl+2",
-  calendar: "Ctrl+3",
-  notes: "Ctrl+4",
+  calendar: "Ctrl+2",
+  notes: "Ctrl+3",
 };
 
 export function defaultShortcuts(): Record<string, string> {

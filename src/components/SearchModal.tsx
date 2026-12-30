@@ -72,7 +72,6 @@ export function SearchModal() {
 
     const navActions: { label: TKey; view: SectionId; icon: LucideIcon }[] = [
       { label: "nav.dashboard", view: "dashboard", icon: LayoutDashboard },
-      { label: "nav.tasks", view: "tasks", icon: CheckSquare },
       { label: "nav.projects", view: "projects", icon: FolderKanban },
       { label: "nav.calendar", view: "calendar", icon: CalendarDays },
       { label: "nav.notes", view: "notes", icon: NotebookPen },
@@ -188,7 +187,7 @@ export function SearchModal() {
             id: task.id,
             title: task.title || "—",
             sub: task.description,
-            view: "tasks" as SectionId,
+            view: "dashboard" as SectionId,
           })),
       );
       addGroup(

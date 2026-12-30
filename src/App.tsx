@@ -9,7 +9,6 @@ import { LockScreen } from "./components/LockScreen";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { useUpdateStore } from "./stores/updateStore";
 import { Dashboard } from "./views/Dashboard";
-import { TasksView } from "./views/TasksView";
 import { ProjectsView } from "./views/ProjectsView";
 import { CalendarView } from "./views/CalendarView";
 import { NotesView } from "./views/NotesView";
@@ -47,8 +46,6 @@ function ViewSwitch({ view }: { view: SectionId }) {
       return <Dashboard />;
     case "personalize":
       return <PersonalizeView />;
-    case "tasks":
-      return <TasksView />;
     case "projects":
       return <ProjectsView />;
     case "calendar":
@@ -263,9 +260,6 @@ export default function App() {
       } else if (matchesShortcut(e, shortcuts.dashboard)) {
         e.preventDefault();
         ui.setView("dashboard");
-      } else if (matchesShortcut(e, shortcuts.tasks)) {
-        e.preventDefault();
-        ui.setView("tasks");
       } else if (matchesShortcut(e, shortcuts.calendar)) {
         e.preventDefault();
         ui.setView("calendar");

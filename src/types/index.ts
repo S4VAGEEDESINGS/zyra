@@ -343,7 +343,6 @@ export interface StatsData {
 export type SectionId =
   | "dashboard"
   | "personalize"
-  | "tasks"
   | "projects"
   | "calendar"
   | "notes"
