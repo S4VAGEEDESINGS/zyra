@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.9";
+export const APP_VERSION = "2.1.10";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,20 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.10",
+    date: "2026-12-30",
+    changes: [
+      c(
+        "improved",
+        "Projects: click a note card to open a large read-only view with its full content and comments.",
+        "Proyectos: haz clic en una nota para abrirla en grande en modo solo lectura con todo su contenido y comentarios.",
+        "Projets : cliquez sur une note pour l'ouvrir en grand en lecture seule avec tout son contenu et ses commentaires.",
+        "Projekte: Klicke auf eine Notiz, um sie groß in schreibgeschützter Ansicht mit allen Inhalten und Kommentaren zu öffnen.",
+        "Projetos: clique em uma nota para abri-la em tamanho grande em modo somente leitura com todo o conteúdo e comentários.",
+      ),
+    ],
+  },
   {
     version: "2.1.9",
     date: "2026-12-30",

@@ -11,6 +11,7 @@ import {
   GripVertical,
   MessageSquare,
   Send,
+  Maximize2,
 } from "lucide-react";
 import type {
   CardComment,
@@ -76,6 +77,10 @@ export function ProjectBoard({
     card: ProjectCard | null;
     column: ProjectColumn;
   }>({ open: false, card: null, column: "ideas" });
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const viewingCard = viewingId
+    ? (cards.find((c) => c.id === viewingId) ?? null)
+    : null;
 
   const sortedFor = (column: ProjectColumn) =>
     cards.filter((c) => c.column === column).sort((a, b) => a.order - b.order);
@@ -211,6 +216,7 @@ export function ProjectBoard({
                         setDragOverCard(card.id);
                       }}
                       onDropCard={(e) => handleDropOnCard(e, col.id, card.id)}
+                      onView={() => setViewingId(card.id)}
                       onEdit={() => setModal({ open: true, card, column: col.id })}
                       onDelete={() => onDeleteCard(card.id)}
                       onToggleDone={() =>
@@ -242,6 +248,7 @@ export function ProjectBoard({
           setModal({ open: false, card: null, column: modal.column });
         }}
       />
+      <CardViewerModal card={viewingCard} onClose={() => setViewingId(null)} />
     </>
   );
 }
@@ -255,6 +262,7 @@ function BoardCard({
   onDragEnd,
   onDragOverCard,
   onDropCard,
+  onView,
   onEdit,
   onDelete,
   onToggleDone,
@@ -267,12 +275,14 @@ function BoardCard({
   onDragEnd: () => void;
   onDragOverCard: (e: ReactDragEvent) => void;
   onDropCard: (e: ReactDragEvent) => void;
+  onView: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onToggleDone: () => void;
 }) {
   const t = useT();
   const KindIcon = card.kind === "task" ? CheckSquare : StickyNote;
+  const isNote = card.kind === "note";
   return (
     <div
       draggable={!readOnly}
@@ -280,11 +290,30 @@ function BoardCard({
       onDragEnd={onDragEnd}
       onDragOver={onDragOverCard}
       onDrop={onDropCard}
-      onDoubleClick={() => {
-        if (!readOnly) onEdit();
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("button")) return;
+        if (isNote) onView();
       }}
+      onKeyDown={(e) => {
+        if (!isNote) return;
+        if (e.key === "Enter" || e.key === " ") {
+          if ((e.target as HTMLElement).closest("button")) return;
+          e.preventDefault();
+          onView();
+        }
+      }}
+      onDoubleClick={() => {
+        if (!readOnly && !isNote) onEdit();
+      }}
+      role={isNote ? "button" : undefined}
+      tabIndex={isNote ? 0 : undefined}
+      title={isNote ? t("projects.viewNote") : undefined}
       className={`group relative rounded-xl border p-3 transition ${
-        readOnly ? "" : "cursor-grab active:cursor-grabbing"
+        isNote
+          ? "cursor-pointer active:cursor-pointer"
+          : readOnly
+            ? ""
+            : "cursor-grab active:cursor-grabbing"
       } ${dragging ? "opacity-40" : ""} ${
         dropTarget ? "ring-2 ring-accent/60" : ""
       } ${card.done ? "opacity-70" : ""}`}
@@ -308,26 +337,47 @@ function BoardCard({
         <span className="flex-1 truncate text-[10px] font-semibold uppercase tracking-wider text-muted/80">
           {t(card.kind === "task" ? "projects.kindTask" : "projects.kindNote")}
         </span>
-        {!readOnly && (
-          <div className="flex items-center gap-0.5 opacity-0 transition group-hover:opacity-100">
+        <div className="flex items-center gap-0.5 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+          {isNote && (
             <button
               type="button"
-              title={t("common.edit")}
-              onClick={onEdit}
+              title={t("projects.viewNote")}
+              onClick={(e) => {
+                e.stopPropagation();
+                onView();
+              }}
               className="rounded p-1 text-muted transition hover:bg-black/20 hover:text-content"
             >
-              <Pencil size={11} />
+              <Maximize2 size={11} />
             </button>
-            <button
-              type="button"
-              title={t("common.delete")}
-              onClick={onDelete}
-              className="rounded p-1 text-muted transition hover:bg-black/20 hover:text-red-400"
-            >
-              <Trash2 size={11} />
-            </button>
-          </div>
-        )}
+          )}
+          {!readOnly && (
+            <>
+              <button
+                type="button"
+                title={t("common.edit")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEdit();
+                }}
+                className="rounded p-1 text-muted transition hover:bg-black/20 hover:text-content"
+              >
+                <Pencil size={11} />
+              </button>
+              <button
+                type="button"
+                title={t("common.delete")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete();
+                }}
+                className="rounded p-1 text-muted transition hover:bg-black/20 hover:text-red-400"
+              >
+                <Trash2 size={11} />
+              </button>
+            </>
+          )}
+        </div>
       </div>
       {card.title && (
         <p className={`text-sm font-medium leading-snug ${card.done ? "line-through" : ""}`}>
@@ -554,3 +604,112 @@ function CardModal({
   );
 }
 
+
+function CardViewerModal({
+  card,
+  onClose,
+}: {
+  card: ProjectCard | null;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const lang = useSettingsStore((s) => s.settings.language);
+  if (!card) return null;
+  const col = COLUMNS.find((c) => c.id === card.column);
+  const comments = card.comments ?? [];
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={t("projects.viewNote")}
+      widthClass="max-w-3xl"
+      footer={
+        <Button onClick={onClose}>{t("common.close")}</Button>
+      }
+    >
+      <div className="space-y-5">
+        <div
+          className="relative overflow-hidden rounded-[20px] border p-6 sm:p-7"
+          style={{
+            backgroundColor: `${card.color}0f`,
+            borderColor: `${card.color}33`,
+          }}
+        >
+          <span
+            aria-hidden
+            className="absolute inset-x-0 top-0 h-1"
+            style={{ backgroundColor: card.color }}
+          />
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.05] px-2.5 py-1 font-medium text-muted">
+              <StickyNote size={12} style={{ color: card.color }} />
+              {t("projects.kindNote")}
+            </span>
+            {col && (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.05] px-2.5 py-1 font-medium text-muted">
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: col.color }}
+                />
+                {t(col.label)}
+              </span>
+            )}
+            {card.done && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 font-medium text-emerald-300">
+                <Check size={11} /> {t("projects.cardDone")}
+              </span>
+            )}
+            <span className="ml-auto text-[11px] text-muted/70">
+              {formatTimeAgo(card.updatedAt, lang)}
+            </span>
+          </div>
+          <h2 className="mt-4 text-2xl font-semibold leading-tight tracking-tight sm:text-[28px]">
+            {card.title || t("notes.untitled")}
+          </h2>
+          <div className="mt-4 min-h-[220px]">
+            {card.content ? (
+              <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.85] text-content/90">
+                {card.content}
+              </p>
+            ) : (
+              <div className="flex min-h-[200px] items-center justify-center rounded-[14px] border border-dashed border-white/[0.09] text-xs text-muted">
+                {t("projects.noteEmpty")}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {comments.length > 0 && (
+          <div>
+            <p className="label mb-2.5 flex items-center gap-1.5">
+              <MessageSquare size={12} /> {t("projects.comments")} · {comments.length}
+            </p>
+            <div className="space-y-1.5">
+              {comments.map((comment) => (
+                <div
+                  key={comment.id}
+                  className="flex items-start gap-2.5 rounded-[12px] border border-white/[0.06] bg-white/[0.035] px-3 py-2"
+                >
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent/15 text-[10px] font-semibold text-accent">
+                    {comment.author.slice(0, 1).toUpperCase()}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-2 text-[11px] font-medium">
+                      <span className="truncate">{comment.author}</span>
+                      <span className="shrink-0 font-normal text-muted/60">
+                        {formatTimeAgo(comment.createdAt, lang)}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted">
+                      {comment.text}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}

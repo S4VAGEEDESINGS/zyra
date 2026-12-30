@@ -932,6 +932,8 @@ const de: Record<string, string> = {
   "changelog.whatsNewHint": "Du kannst alle Änderungen jederzeit im Bereich Neuigkeiten nachlesen.",
   "changelog.noNotes": "Verbesserungen und Korrekturen.",
   "changelog.more": "weitere",
+  "projects.viewNote": "Notiz ansehen",
+  "projects.noteEmpty": "Diese Notiz hat noch keinen Inhalt.",
 };
 
 export default de;

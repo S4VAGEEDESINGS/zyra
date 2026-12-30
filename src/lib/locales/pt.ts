@@ -932,6 +932,8 @@ const pt: Record<string, string> = {
   "changelog.whatsNewHint": "Você pode revisar todas as mudanças a qualquer momento na seção Novidades.",
   "changelog.noNotes": "Melhorias e correções.",
   "changelog.more": "mais",
+  "projects.viewNote": "Ver nota",
+  "projects.noteEmpty": "Esta nota ainda não tem conteúdo.",
 };
 
 export default pt;
