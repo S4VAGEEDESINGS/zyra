@@ -12,6 +12,7 @@ import { Dashboard } from "./views/Dashboard";
 import { ProjectsView } from "./views/ProjectsView";
 import { CalendarView } from "./views/CalendarView";
 import { NotesView } from "./views/NotesView";
+import { FriendsView } from "./views/FriendsView";
 import { GoalsView } from "./views/GoalsView";
 import { FocusView } from "./views/FocusView";
 import { StatisticsView } from "./views/StatisticsView";
@@ -32,6 +33,7 @@ import { startSyncEngine } from "./sync/syncEngine";
 import { checkDueReminders } from "./stores/reminderStore";
 import { checkDueEvents } from "./stores/calendarStore";
 import { useCollabStore } from "./stores/collabStore";
+import { useFriendsStore } from "./stores/friendsStore";
 import { cleanupExpiredQuickNotes } from "./stores/noteStore";
 import { sendNotification } from "./lib/notify";
 import { translate } from "./lib/i18n";
@@ -51,6 +53,8 @@ function ViewSwitch({ view }: { view: SectionId }) {
       return <CalendarView />;
     case "notes":
       return <NotesView />;
+    case "friends":
+      return <FriendsView />;
     case "goals":
       return <GoalsView />;
     case "focus":
@@ -78,7 +82,10 @@ export default function App() {
   const bootedRef = useRef(false);
 
   useEffect(() => {
-    if (booted) void useCollabStore.getState().load();
+    if (booted) {
+      void useCollabStore.getState().load();
+      void useFriendsStore.getState().load();
+    }
   }, [session?.userId, booted]);
 
   useEffect(() => {
@@ -116,6 +123,7 @@ export default function App() {
       await checkDueEvents();
       await cleanupExpiredQuickNotes();
       void useCollabStore.getState().load();
+      void useFriendsStore.getState().load();
 
       const settingsNow = useSettingsStore.getState().settings;
       if (settingsNow.pinEnabled && settingsNow.pinHash) {

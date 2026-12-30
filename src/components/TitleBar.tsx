@@ -12,6 +12,7 @@ const VIEW_LABEL: Record<SectionId, TKey> = {
   projects: "nav.projects",
   calendar: "nav.calendar",
   notes: "nav.notes",
+  friends: "nav.friends",
   goals: "nav.goals",
   focus: "nav.focus",
   statistics: "nav.statistics",

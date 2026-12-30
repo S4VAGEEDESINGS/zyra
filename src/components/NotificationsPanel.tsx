@@ -9,6 +9,8 @@ import {
   Clock,
   CheckCircle2,
   MailPlus,
+  MessageCircle,
+  UserPlus,
 } from "lucide-react";
 import { useT } from "../lib/i18n";
 import { formatTimeAgo } from "../lib/date";
@@ -39,6 +41,10 @@ export function NotificationsPanel() {
         return { Icon: Timer, color: "#a78bfa" };
       case "invite":
         return { Icon: Users, color: "#38bdf8" };
+      case "friend":
+        return { Icon: UserPlus, color: "#60a5fa" };
+      case "message":
+        return { Icon: MessageCircle, color: "#34d399" };
       default:
         return { Icon: Bell, color: "rgb(var(--c-accent))" };
     }

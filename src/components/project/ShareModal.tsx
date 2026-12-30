@@ -15,7 +15,10 @@ import { useCollabStore } from "../../stores/collabStore";
 import { useProjectCardStore } from "../../stores/projectCardStore";
 import { useAuthStore } from "../../stores/authStore";
 import { useUiStore } from "../../stores/uiStore";
+import { useFriendsStore } from "../../stores/friendsStore";
 import { CollabError } from "../../sync/collab";
+import { friendPeer, type FriendUser } from "../../sync/friends";
+import { FriendAvatar } from "../friends/FriendAvatar";
 import { Button, IconButton, Modal } from "../ui";
 
 function errorToKey(err: unknown): TKey {
@@ -51,6 +54,7 @@ export function ShareModal({
   const docs = useCollabStore((s) => s.docs);
   const toast = useUiStore((s) => s.toast);
   const allCards = useProjectCardStore((s) => s.items);
+  const friendships = useFriendsStore((s) => s.friendships);
 
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<CollabRole>("viewer");
@@ -60,6 +64,13 @@ export function ShareModal({
   if (!project) return null;
   const doc = docs.find((d) => d.id === project.id);
   const members = doc?.members ?? [];
+  const myId = session?.userId ?? "";
+  const memberEmails = new Set(members.map((m) => m.email.toLowerCase()));
+  const availableFriends = friendships
+    .filter((f) => f.status === "accepted")
+    .map((f) => friendPeer(f, myId))
+    .filter((p): p is FriendUser => p !== null)
+    .filter((p) => !memberEmails.has(p.email.toLowerCase()));
 
   const invite = async () => {
     setError(null);
@@ -161,6 +172,38 @@ export function ShareModal({
             </p>
           )}
         </div>
+
+        {availableFriends.length > 0 && (
+          <div>
+            <label className="label">{t("friends.inviteFriendsLabel")}</label>
+            <div className="flex flex-wrap gap-1.5">
+              {availableFriends.map((friend) => {
+                const selected = email.trim().toLowerCase() === friend.email.toLowerCase();
+                return (
+                  <button
+                    key={friend.id}
+                    type="button"
+                    title={friend.email}
+                    onClick={() => {
+                      setEmail(friend.email);
+                      if (error) setError(null);
+                    }}
+                    className={`flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] transition ${
+                      selected
+                        ? "border-accent/50 bg-accent/15 text-content"
+                        : "border-white/[0.1] bg-white/[0.04] text-muted hover:border-white/[0.2] hover:text-content"
+                    }`}
+                  >
+                    <FriendAvatar name={friend.username} email={friend.email} size={18} />
+                    <span className="max-w-[140px] truncate">
+                      {friend.username || friend.email}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         <div>
           <p className="label">

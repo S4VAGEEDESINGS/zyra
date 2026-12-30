@@ -150,3 +150,108 @@ grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on public.items to anon, authenticated;
 grant select, insert, update, delete on public.profiles to anon, authenticated;
 grant select, insert, update, delete on public.shared_projects to anon, authenticated;
+
+-- ============================================================================
+-- AMIGOS Y CHAT DIRECTO
+-- ============================================================================
+create table if not exists public.friendships (
+  id text primary key,
+  pair_key text not null unique,
+  requester_id uuid not null references auth.users (id) on delete cascade,
+  requester_email text not null,
+  requester_name text not null default '',
+  addressee_id uuid not null references auth.users (id) on delete cascade,
+  addressee_email text not null,
+  addressee_name text not null default '',
+  status text not null default 'pending' check (status in ('pending', 'accepted')),
+  created_at bigint not null,
+  updated_at bigint not null
+);
+
+create index if not exists friendships_requester_idx on public.friendships (requester_id);
+create index if not exists friendships_addressee_idx on public.friendships (addressee_id);
+
+alter table public.friendships enable row level security;
+
+drop policy if exists "friendships_select_own" on public.friendships;
+drop policy if exists "friendships_insert_requester" on public.friendships;
+drop policy if exists "friendships_update_own" on public.friendships;
+drop policy if exists "friendships_delete_own" on public.friendships;
+
+create policy "friendships_select_own" on public.friendships
+  for select using (auth.uid() = requester_id or auth.uid() = addressee_id);
+create policy "friendships_insert_requester" on public.friendships
+  for insert with check (auth.uid() = requester_id);
+create policy "friendships_update_own" on public.friendships
+  for update using (auth.uid() = addressee_id or auth.uid() = requester_id)
+  with check (auth.uid() = addressee_id or auth.uid() = requester_id);
+create policy "friendships_delete_own" on public.friendships
+  for delete using (auth.uid() = requester_id or auth.uid() = addressee_id);
+
+create table if not exists public.messages (
+  id text primary key,
+  pair_key text not null,
+  sender_id uuid not null references auth.users (id) on delete cascade,
+  sender_email text not null,
+  sender_name text not null default '',
+  recipient_id uuid not null references auth.users (id) on delete cascade,
+  recipient_email text not null,
+  content text not null,
+  created_at bigint not null,
+  read_at bigint
+);
+
+create index if not exists messages_pair_idx on public.messages (pair_key, created_at);
+create index if not exists messages_recipient_idx on public.messages (recipient_id, read_at);
+
+alter table public.messages enable row level security;
+
+drop policy if exists "messages_select_own" on public.messages;
+drop policy if exists "messages_insert_sender" on public.messages;
+drop policy if exists "messages_update_recipient" on public.messages;
+
+create policy "messages_select_own" on public.messages
+  for select using (auth.uid() = sender_id or auth.uid() = recipient_id);
+create policy "messages_insert_sender" on public.messages
+  for insert with check (
+    auth.uid() = sender_id
+    and exists (
+      select 1 from public.friendships f
+      where f.pair_key = messages.pair_key
+        and f.status = 'accepted'
+        and (
+          (f.requester_id = auth.uid() and f.addressee_id = messages.recipient_id)
+          or (f.addressee_id = auth.uid() and f.requester_id = messages.recipient_id)
+        )
+    )
+  );
+create policy "messages_update_recipient" on public.messages
+  for update using (auth.uid() = recipient_id)
+  with check (auth.uid() = recipient_id);
+
+create or replace function public.search_profiles(p_query text)
+returns table (id uuid, email text, username text)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select u.id, u.email::text, coalesce(p.username, split_part(u.email, '@', 1)) as username
+  from auth.users u
+  left join public.profiles p on p.id = u.id
+  where auth.uid() is not null
+    and length(trim(coalesce(p_query, ''))) >= 2
+    and (
+      lower(u.email) = lower(trim(p_query))
+      or lower(coalesce(p.username, '')) like '%' || lower(trim(p_query)) || '%'
+      or lower(u.email) like lower(trim(p_query)) || '%'
+    )
+  order by (lower(u.email) = lower(trim(p_query))) desc, u.email
+  limit 10;
+$$;
+
+revoke all on function public.search_profiles(text) from public;
+grant execute on function public.search_profiles(text) to authenticated;
+
+grant select, insert, update, delete on public.friendships to authenticated;
+grant select, insert, update on public.messages to authenticated;

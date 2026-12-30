@@ -230,7 +230,7 @@ export interface ProjectCard {
   updatedAt: string;
 }
 
-export type NotificationKind = "reminder" | "focus" | "invite" | "system";
+export type NotificationKind = "reminder" | "focus" | "invite" | "friend" | "message" | "system";
 
 export interface AppNotification {
   id: string;
@@ -346,6 +346,7 @@ export type SectionId =
   | "projects"
   | "calendar"
   | "notes"
+  | "friends"
   | "goals"
   | "focus"
   | "statistics"

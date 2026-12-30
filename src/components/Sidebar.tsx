@@ -3,6 +3,7 @@ import {
   FolderKanban,
   CalendarDays,
   NotebookPen,
+  Users,
   Target,
   Timer,
   BarChart3,
@@ -23,6 +24,7 @@ import { useUiStore } from "../stores/uiStore";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useAuthStore } from "../stores/authStore";
 import { useCollabStore } from "../stores/collabStore";
+import { useFriendsStore, friendCounts } from "../stores/friendsStore";
 
 interface NavItem {
   id: SectionId;
@@ -39,6 +41,7 @@ const GROUPS: { label: TKey; items: NavItem[] }[] = [
       { id: "projects", icon: FolderKanban, label: "nav.projects", accent: "#38bdf8" },
       { id: "calendar", icon: CalendarDays, label: "nav.calendar", accent: "#a78bfa" },
       { id: "notes", icon: NotebookPen, label: "nav.notes", accent: "#fbbf24" },
+      { id: "friends", icon: Users, label: "nav.friends", accent: "#60a5fa" },
     ],
   },
   {
@@ -70,6 +73,8 @@ export function Sidebar() {
   const shortcuts = useSettingsStore((s) => s.settings.shortcuts);
   const session = useAuthStore((s) => s.session);
   const collabDocs = useCollabStore((s) => s.docs);
+  const friendships = useFriendsStore((s) => s.friendships);
+  const friendMessages = useFriendsStore((s) => s.messages);
   const pendingInvites = session
     ? collabDocs.filter(
         (d) =>
@@ -81,6 +86,8 @@ export function Sidebar() {
           ),
       ).length
     : 0;
+  const friendsBadgeRaw = friendCounts(friendships, friendMessages, session?.userId);
+  const friendsBadge = friendsBadgeRaw.pendingIncoming + friendsBadgeRaw.unreadMessages;
 
   return (
     <aside
@@ -142,6 +149,12 @@ export function Sidebar() {
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const active = view === item.id;
+                const badge =
+                  item.id === "projects"
+                    ? pendingInvites
+                    : item.id === "friends"
+                      ? friendsBadge
+                      : 0;
                 return (
                   <button
                     key={item.id}
@@ -171,12 +184,12 @@ export function Sidebar() {
                       <Icon size={16} />
                     </span>
                     {!collapsed && <span className="flex-1 truncate text-left">{t(item.label)}</span>}
-                    {!collapsed && item.id === "projects" && pendingInvites > 0 && (
+                    {!collapsed && badge > 0 && (
                       <span className="flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent px-1.5 text-[10px] font-semibold accent-fg shadow-[0_0_14px_-2px_rgb(var(--c-accent)/0.9)]">
-                        {pendingInvites}
+                        {badge > 99 ? "99+" : badge}
                       </span>
                     )}
-                    {collapsed && item.id === "projects" && pendingInvites > 0 && (
+                    {collapsed && badge > 0 && (
                       <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-accent shadow-[0_0_8px_rgb(var(--c-accent))]" />
                     )}
                   </button>
