@@ -8,6 +8,7 @@ import {
   Timer,
   BarChart3,
   Wrench,
+  History,
   Settings,
   UserCircle2,
   Search,
@@ -58,6 +59,7 @@ const GROUPS: { label: TKey; items: NavItem[] }[] = [
     items: [
       { id: "personalize", icon: Palette, label: "nav.personalize", accent: "#f472b6" },
       { id: "account", icon: UserCircle2, label: "nav.account", accent: "#60a5fa" },
+      { id: "changelog", icon: History, label: "nav.changes", accent: "#fbbf24" },
       { id: "settings", icon: Settings, label: "nav.settings", accent: "#a1a1aa" },
     ],
   },

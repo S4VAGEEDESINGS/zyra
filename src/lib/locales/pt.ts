@@ -915,6 +915,23 @@ const pt: Record<string, string> = {
   "friends.notifRequestBody": "{name} quer ser seu amigo",
   "friends.notifMessageTitle": "Nova mensagem de {name}",
   "friends.sent": "Solicitação enviada",
+  "nav.changes": "Novidades",
+  "changelog.title": "Novidades",
+  "changelog.subtitle": "Histórico de versões e tudo o que mudou em cada uma",
+  "changelog.currentVersion": "Versão atual",
+  "changelog.available": "Disponível",
+  "changelog.newVersionAvailable": "Nova versão disponível: v{version}",
+  "changelog.kindNew": "Novo",
+  "changelog.kindImproved": "Melhoria",
+  "changelog.kindFixed": "Corrigido",
+  "changelog.whatsNew": "Novidades",
+  "changelog.viewAll": "Ver todas as mudanças",
+  "changelog.whatsNewTitle": "Novidades do ZYRA v{version}",
+  "changelog.gotIt": "Entendi",
+  "changelog.viewHistory": "Ver histórico completo",
+  "changelog.whatsNewHint": "Você pode revisar todas as mudanças a qualquer momento na seção Novidades.",
+  "changelog.noNotes": "Melhorias e correções.",
+  "changelog.more": "mais",
 };
 
 export default pt;

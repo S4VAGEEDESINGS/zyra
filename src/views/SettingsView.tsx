@@ -32,6 +32,7 @@ import {
   BellRing,
 } from "lucide-react";
 import { useUpdateStore } from "../stores/updateStore";
+import { APP_VERSION } from "../lib/changelog";
 import { isTauri } from "../lib/env";
 import { decryptJson, encryptJson, hashPin, randomSalt, type EncryptedBackup } from "../lib/crypto";
 import { useT, LANGUAGES, type TKey } from "../lib/i18n";
@@ -175,7 +176,7 @@ export function SettingsView() {
   const [pinConfirm, setPinConfirm] = useState("");
   const [pinError, setPinError] = useState<TKey | null>(null);
   const [autostart, setAutostart] = useState(false);
-  const [appVersion, setAppVersion] = useState("2.1.8");
+  const [appVersion, setAppVersion] = useState(APP_VERSION);
   const updateStatus = useUpdateStore((s) => s.status);
   const updateVersion = useUpdateStore((s) => s.version);
   const updateProgress = useUpdateStore((s) => s.progress);

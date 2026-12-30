@@ -14,6 +14,7 @@ import {
   Settings,
   Timer,
   Wrench,
+  History,
   BarChart3,
   Plus,
   CornerDownLeft,
@@ -82,6 +83,7 @@ export function SearchModal() {
       { label: "nav.statistics", view: "statistics", icon: BarChart3 },
       { label: "nav.tools", view: "tools", icon: Wrench },
       { label: "nav.personalize", view: "personalize", icon: Palette },
+      { label: "nav.changes", view: "changelog", icon: History },
       { label: "nav.settings", view: "settings", icon: Settings },
     ];
 

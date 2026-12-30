@@ -1,0 +1,374 @@
+import type { Language } from "../types";
+
+export const APP_VERSION = "2.1.9";
+
+export type ChangeKind = "new" | "improved" | "fixed";
+
+export interface ChangelogChange {
+  kind: ChangeKind;
+  text: Record<Language, string>;
+}
+
+export interface ChangelogRelease {
+  version: string;
+  date: string;
+  changes: ChangelogChange[];
+}
+
+function c(
+  kind: ChangeKind,
+  en: string,
+  es: string,
+  fr: string,
+  de: string,
+  pt: string,
+): ChangelogChange {
+  return { kind, text: { en, es, fr, de, pt } };
+}
+
+export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.9",
+    date: "2026-12-30",
+    changes: [
+      c(
+        "new",
+        "New “What's new” section with the full changelog of every version.",
+        "Nuevo apartado «Cambios» con el historial completo de novedades de cada versión.",
+        "Nouvelle section « Nouveautés » avec l'historique complet des changements de chaque version.",
+        "Neuer Bereich „Neuigkeiten“ mit dem vollständigen Änderungsverlauf aller Versionen.",
+        "Nova seção “Novidades” com o histórico completo de mudanças de cada versão.",
+      ),
+      c(
+        "new",
+        "After an update, a one-time summary shows everything that changed in the new version.",
+        "Al actualizar, se muestra una vez un resumen de todo lo que ha cambiado en la nueva versión.",
+        "Après une mise à jour, un résumé unique présente tout ce qui a changé dans la nouvelle version.",
+        "Nach einem Update wird einmalig eine Zusammenfassung aller Änderungen der neuen Version angezeigt.",
+        "Após uma atualização, um resumo único mostra tudo o que mudou na nova versão.",
+      ),
+      c(
+        "improved",
+        "The update notice now lists the highlights and links to the complete history.",
+        "El aviso de actualización ahora muestra las novedades y enlaza al historial completo.",
+        "L'avis de mise à jour affiche désormais les points clés et renvoie à l'historique complet.",
+        "Der Update-Hinweis zeigt jetzt die Highlights und verlinkt zum vollständigen Verlauf.",
+        "O aviso de atualização agora lista os destaques e leva ao histórico completo.",
+      ),
+      c(
+        "improved",
+        "Changelog fully translated into English, Spanish, French, German and Portuguese.",
+        "Historial de cambios traducido por completo a inglés, español, francés, alemán y portugués.",
+        "Journal des modifications entièrement traduit en anglais, espagnol, français, allemand et portugais.",
+        "Änderungsverlauf vollständig ins Englische, Spanische, Französische, Deutsche und Portugiesische übersetzt.",
+        "Histórico de mudanças totalmente traduzido para inglês, espanhol, francês, alemão e português.",
+      ),
+    ],
+  },
+  {
+    version: "2.1.8",
+    date: "2026-12-30",
+    changes: [
+      c(
+        "new",
+        "New Friends section: search people by email or username and send friend requests.",
+        "Nuevo apartado Amigos: busca personas por correo o usuario y envía solicitudes de amistad.",
+        "Nouvelle section Amis : recherchez des personnes par e-mail ou pseudo et envoyez des demandes d'ami.",
+        "Neuer Bereich Freunde: Personen per E-Mail oder Benutzername suchen und Freundschaftsanfragen senden.",
+        "Nova seção Amigos: busque pessoas por e-mail ou usuário e envie solicitações de amizade.",
+      ),
+      c(
+        "new",
+        "Direct mobile-style chat with history, read receipts, unread badges and realtime delivery.",
+        "Chat directo estilo móvil con historial, confirmaciones de lectura, contadores sin leer y entrega en tiempo real.",
+        "Chat direct façon mobile avec historique, accusés de lecture, badges non lus et réception en temps réel.",
+        "Direkter Chat im Messenger-Stil mit Verlauf, Lesebestätigungen, Ungelesen-Zählern und Echtzeit-Übertragung.",
+        "Chat direto estilo celular com histórico, confirmações de leitura, contadores de não lidos e entrega em tempo real.",
+      ),
+      c(
+        "new",
+        "Invite friends to projects from the chat or from Share project with one click.",
+        "Invita a tus amigos a proyectos desde el chat o desde Compartir proyecto con un clic.",
+        "Invitez vos amis à des projets depuis le chat ou depuis Partager le projet en un clic.",
+        "Lade Freunde direkt aus dem Chat oder über Projekt teilen mit einem Klick zu Projekten ein.",
+        "Convide amigos para projetos pelo chat ou por Compartilhar projeto com um clique.",
+      ),
+      c(
+        "improved",
+        "Notifications for new friend requests and messages, with sound.",
+        "Notificaciones de solicitudes y mensajes nuevos, con sonido.",
+        "Notifications pour les nouvelles demandes d'ami et messages, avec son.",
+        "Benachrichtigungen für neue Freundschaftsanfragen und Nachrichten, mit Ton.",
+        "Notificações de novas solicitações e mensagens, com som.",
+      ),
+    ],
+  },
+  {
+    version: "2.1.7",
+    date: "2026-12-30",
+    changes: [
+      c(
+        "new",
+        "Post-its tab inside Notes with realistic sticky notes: pastel paper, tape, pin, folded corner and shadow.",
+        "Pestaña Post-its dentro de Notas con notas adhesivas realistas: papel pastel, cinta, chincheta, esquina doblada y sombra.",
+        "Onglet Post-its dans Notes avec des notes adhésives réalistes : papier pastel, ruban, punaise, coin plié et ombre.",
+        "Haftnotizen-Tab in Notizen mit realistischen Klebezetteln: Pastellpapier, Klebeband, Pin, Ecke und Schatten.",
+        "Aba Post-its dentro de Notas com notas adesivas realistas: papel pastel, fita, percevejo, dobra e sombra.",
+      ),
+      c(
+        "improved",
+        "Complete Notes redesign: groups and notes panels, document-style editor, visible autosave and attachment gallery.",
+        "Rediseño completo de Notas: paneles de grupos y lista, editor tipo documento, autoguardado visible y galería de adjuntos.",
+        "Refonte complète de Notes : panneaux de groupes et de liste, éditeur type document, enregistrement auto visible et galerie de pièces jointes.",
+        "Komplette Neugestaltung von Notizen: Gruppen- und Listenbereiche, Dokument-Editor, sichtbares Autospeichern und Anhangsgalerie.",
+        "Redesign completo de Notas: painéis de grupos e lista, editor estilo documento, salvamento automático visível e galeria de anexos.",
+      ),
+      c(
+        "improved",
+        "Quick Notes section removed; everything now lives under Notes.",
+        "Eliminada la sección Notas rápidas: ahora todo vive dentro de Notas.",
+        "Section Notes rapides supprimée : tout se trouve désormais dans Notes.",
+        "Bereich Kurznotizen entfernt: Alles befindet sich jetzt unter Notizen.",
+        "Seção Notas rápidas removida: agora tudo fica dentro de Notas.",
+      ),
+    ],
+  },
+  {
+    version: "2.1.6",
+    date: "2026-12-30",
+    changes: [
+      c(
+        "improved",
+        "Tasks section removed: tasks are now managed as cards in Projects.",
+        "Eliminada la sección Tareas: ahora las tareas se gestionan como tarjetas en Proyectos.",
+        "Section Tâches supprimée : les tâches se gèrent désormais comme des cartes dans Projets.",
+        "Bereich Aufgaben entfernt: Aufgaben werden jetzt als Karten in Projekten verwaltet.",
+        "Seção Tarefas removida: agora as tarefas são gerenciadas como cartões em Projetos.",
+      ),
+      c(
+        "fixed",
+        "Shortcuts updated: Ctrl+2 opens Calendar and Ctrl+3 opens Notes.",
+        "Atajos actualizados: Ctrl+2 abre Calendario y Ctrl+3 abre Notas.",
+        "Raccourcis mis à jour : Ctrl+2 ouvre Calendrier et Ctrl+3 ouvre Notes.",
+        "Tastenkürzel aktualisiert: Strg+2 öffnet Kalender und Strg+3 öffnet Notizen.",
+        "Atalhos atualizados: Ctrl+2 abre Calendário e Ctrl+3 abre Notas.",
+      ),
+    ],
+  },
+  {
+    version: "2.1.5",
+    date: "2026-12-29",
+    changes: [
+      c(
+        "new",
+        "Week and Day views now use a real hourly grid (06:00–23:00) with duration-sized blocks, overlap lanes and a live “now” line.",
+        "Semana y Día ahora usan una rejilla horaria real (06:00–23:00) con bloques por duración, carriles para solapamientos y línea de «ahora».",
+        "Semaine et Jour utilisent une vraie grille horaire (06:00–23:00) avec blocs selon la durée, voies de chevauchement et ligne « maintenant ».",
+        "Woche und Tag nutzen jetzt ein echtes Stundenraster (06:00–23:00) mit Blöcken nach Dauer, Überlappungsspuren und Live-Jetzt-Linie.",
+        "Semana e Dia agora usam uma grade horária real (06:00–23:00) com blocos por duração, faixas de sobreposição e linha do “agora”.",
+      ),
+      c(
+        "new",
+        "Reminders strip in Week and Day headers so they never cover events.",
+        "Franja de recordatorios en las cabeceras de Semana y Día para que no tapen los eventos.",
+        "Bande de rappels dans les en-têtes Semaine et Jour pour ne jamais masquer les événements.",
+        "Erinnerungsleiste in den Kopfzeilen von Woche und Tag, damit sie keine Termine verdecken.",
+        "Faixa de lembretes nos cabeçalhos de Semana e Dia para nunca cobrirem eventos.",
+      ),
+      c(
+        "improved",
+        "Month view as a clean sheet with hairline grid, highlighted today cell and more readable chips.",
+        "Vista de mes tipo hoja con líneas finas, celda de hoy destacada y chips más legibles.",
+        "Vue mensuelle en feuille épurée avec quadrillage fin, case du jour mise en avant et étiquettes plus lisibles.",
+        "Monatsansicht als klare Fläche mit feinem Raster, hervorgehobener Heute-Zelle und besser lesbaren Chips.",
+        "Visão mensal em folha limpa com grade fina, célula de hoje destacada e chips mais legíveis.",
+      ),
+      c(
+        "improved",
+        "New hero header with stats and integrated controls.",
+        "Nueva cabecera con estadísticas y controles integrados.",
+        "Nouvel en-tête avec statistiques et contrôles intégrés.",
+        "Neue Kopfzeile mit Statistiken und integrierten Steuerelementen.",
+        "Novo cabeçalho com estatísticas e controles integrados.",
+      ),
+    ],
+  },
+  {
+    version: "2.1.4",
+    date: "2026-12-29",
+    changes: [
+      c(
+        "improved",
+        "Full-width calendar with larger cells and compact agenda and upcoming panels below.",
+        "Calendario a ancho completo con celdas más grandes y paneles de agenda y próximos debajo.",
+        "Calendrier pleine largeur avec cases plus grandes et panneaux agenda et à venir en dessous.",
+        "Kalender über die volle Breite mit größeren Zellen sowie kompakten Agenda- und Kommend-Panels darunter.",
+        "Calendário em largura total com células maiores e painéis de agenda e próximos abaixo.",
+      ),
+      c(
+        "improved",
+        "Reminders integrated into the calendar with chips, agenda rows and a dedicated tab.",
+        "Recordatorios integrados en el calendario con chips, filas de agenda y pestaña propia.",
+        "Rappels intégrés au calendrier avec étiquettes, lignes d'agenda et onglet dédié.",
+        "Erinnerungen mit Chips, Agenda-Zeilen und eigenem Tab in den Kalender integriert.",
+        "Lembretes integrados ao calendário com chips, linhas de agenda e aba própria.",
+      ),
+      c(
+        "fixed",
+        "Correct singular/plural counts and dates localized in all five languages.",
+        "Recuentos con singular/plural correctos y fechas localizadas en los cinco idiomas.",
+        "Compteurs singulier/pluriel corrects et dates localisées dans les cinq langues.",
+        "Korrekte Singular-/Pluralzählungen und Datumsangaben in allen fünf Sprachen.",
+        "Contagens de singular/plural corretas e datas localizadas nos cinco idiomas.",
+      ),
+    ],
+  },
+  {
+    version: "2.1.3",
+    date: "2026-12-29",
+    changes: [
+      c(
+        "new",
+        "Reminders merged into Calendar as a dedicated tab.",
+        "Recordatorios integrados en Calendario como pestaña propia.",
+        "Rappels intégrés au Calendrier dans un onglet dédié.",
+        "Erinnerungen als eigener Tab in den Kalender integriert.",
+        "Lembretes integrados ao Calendário como aba própria.",
+      ),
+      c(
+        "improved",
+        "Active reminders appear in month, week, day and upcoming views.",
+        "Los recordatorios activos aparecen en mes, semana, día y próximos.",
+        "Les rappels actifs apparaissent en mois, semaine, jour et à venir.",
+        "Aktive Erinnerungen erscheinen in Monat, Woche, Tag und Kommendes.",
+        "Lembretes ativos aparecem em mês, semana, dia e próximos.",
+      ),
+      c(
+        "improved",
+        "Reminders removed from the sidebar navigation.",
+        "Recordatorios eliminados de la navegación lateral.",
+        "Rappels retirés de la navigation latérale.",
+        "Erinnerungen aus der Seitenleiste entfernt.",
+        "Lembretes removidos da navegação lateral.",
+      ),
+    ],
+  },
+  {
+    version: "2.1.2",
+    date: "2026-12-29",
+    changes: [
+      c(
+        "improved",
+        "Automatic update checks periodically, when the window gains focus and when returning to the app.",
+        "Comprobación automática de actualizaciones periódica, al enfocar la ventana y al volver a la app.",
+        "Vérification automatique des mises à jour périodiquement, au focus de la fenêtre et au retour dans l'application.",
+        "Automatische Update-Prüfung regelmäßig, beim Fokussieren des Fensters und bei Rückkehr in die App.",
+        "Verificação automática de atualizações periodicamente, ao focar a janela e ao voltar ao app.",
+      ),
+      c(
+        "improved",
+        "Background notification when a new version is ready to install.",
+        "Notificación en segundo plano cuando hay una versión nueva lista para instalar.",
+        "Notification en arrière-plan lorsqu'une nouvelle version est prête à être installée.",
+        "Hintergrundbenachrichtigung, wenn eine neue Version zur Installation bereitsteht.",
+        "Notificação em segundo plano quando uma nova versão está pronta para instalar.",
+      ),
+    ],
+  },
+  {
+    version: "2.1.0",
+    date: "2026-12-28",
+    changes: [
+      c(
+        "new",
+        "Closing the window can now hide ZYRA in the system tray, keeping it running in the background.",
+        "Cerrar la ventana ahora puede ocultar ZYRA en la bandeja del sistema, manteniéndola en segundo plano.",
+        "Fermer la fenêtre peut désormais masquer ZYRA dans la barre d'état système, en l'exécutant en arrière-plan.",
+        "Das Schließen des Fensters kann ZYRA jetzt im Infobereich ausblenden und im Hintergrund weiterlaufen lassen.",
+        "Fechar a janela agora pode ocultar o ZYRA na bandeja do sistema, mantendo-o em segundo plano.",
+      ),
+      c(
+        "new",
+        "Tray menu with Show ZYRA and Quit, plus a setting to disable it.",
+        "Menú de bandeja con Mostrar ZYRA y Salir, además de un ajuste para desactivarlo.",
+        "Menu de la barre d'état avec Afficher ZYRA et Quitter, plus un réglage pour le désactiver.",
+        "Menü im Infobereich mit ZYRA anzeigen und Beenden sowie einer Einstellung zum Deaktivieren.",
+        "Menu da bandeja com Mostrar ZYRA e Sair, além de um ajuste para desativar.",
+      ),
+    ],
+  },
+  {
+    version: "2.0.9",
+    date: "2026-12-27",
+    changes: [
+      c(
+        "fixed",
+        "PIN lock screen now overlays the whole interface correctly.",
+        "La pantalla de bloqueo PIN ahora se superpone correctamente a toda la interfaz.",
+        "L'écran de verrouillage PIN se superpose désormais correctement à toute l'interface.",
+        "Der PIN-Sperrbildschirm liegt jetzt korrekt über der gesamten Oberfläche.",
+        "A tela de bloqueio PIN agora sobrepõe corretamente toda a interface.",
+      ),
+      c(
+        "improved",
+        "Notification sounds with test buttons in Settings.",
+        "Sonidos de notificación con botones de prueba en Ajustes.",
+        "Sons de notification avec boutons de test dans Paramètres.",
+        "Benachrichtigungstöne mit Testschaltflächen in den Einstellungen.",
+        "Sons de notificação com botões de teste em Configurações.",
+      ),
+    ],
+  },
+  {
+    version: "2.0.0",
+    date: "2026-12-20",
+    changes: [
+      c(
+        "new",
+        "ZYRA 2.0 rebuilt from scratch: offline-first SQLite storage, cloud sync, collaborative projects, calendar, notes, goals, focus, statistics, tools and full personalization.",
+        "ZYRA 2.0 reescrita desde cero: almacenamiento SQLite offline-first, sincronización en la nube, proyectos colaborativos, calendario, notas, metas, enfoque, estadísticas, herramientas y personalización total.",
+        "ZYRA 2.0 réécrite de zéro : stockage SQLite hors ligne, synchronisation cloud, projets collaboratifs, calendrier, notes, objectifs, concentration, statistiques, outils et personnalisation complète.",
+        "ZYRA 2.0 von Grund auf neu: Offline-First-SQLite-Speicher, Cloud-Sync, kollaborative Projekte, Kalender, Notizen, Ziele, Fokus, Statistiken, Werkzeuge und volle Personalisierung.",
+        "ZYRA 2.0 reescrita do zero: armazenamento SQLite offline-first, sincronização na nuvem, projetos colaborativos, calendário, notas, metas, foco, estatísticas, ferramentas e personalização total.",
+      ),
+    ],
+  },
+];
+
+function parseVersion(value: string): number[] {
+  return value
+    .replace(/^v/i, "")
+    .trim()
+    .split(/[.\-+]/)
+    .map((part) => Number(part) || 0);
+}
+
+export function compareVersions(a: string, b: string): number {
+  const pa = parseVersion(a);
+  const pb = parseVersion(b);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+export function releaseFor(version: string | null | undefined): ChangelogRelease | null {
+  if (!version) return null;
+  const clean = version.replace(/^v/i, "").trim();
+  return (
+    CHANGELOG.find((r) => compareVersions(r.version, clean) === 0) ?? null
+  );
+}
+
+export function releasesBetween(
+  fromExclusive: string,
+  toInclusive: string,
+): ChangelogRelease[] {
+  return CHANGELOG.filter(
+    (r) =>
+      compareVersions(r.version, fromExclusive) > 0 &&
+      compareVersions(r.version, toInclusive) <= 0,
+  ).sort((a, b) => compareVersions(b.version, a.version));
+}

@@ -17,6 +17,7 @@ const VIEW_LABEL: Record<SectionId, TKey> = {
   focus: "nav.focus",
   statistics: "nav.statistics",
   tools: "nav.tools",
+  changelog: "nav.changes",
   settings: "nav.settings",
   account: "nav.account",
 };

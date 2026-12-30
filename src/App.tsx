@@ -13,6 +13,8 @@ import { ProjectsView } from "./views/ProjectsView";
 import { CalendarView } from "./views/CalendarView";
 import { NotesView } from "./views/NotesView";
 import { FriendsView } from "./views/FriendsView";
+import { ChangelogView } from "./views/ChangelogView";
+import { WhatsNewModal } from "./components/WhatsNewModal";
 import { GoalsView } from "./views/GoalsView";
 import { FocusView } from "./views/FocusView";
 import { StatisticsView } from "./views/StatisticsView";
@@ -55,6 +57,8 @@ function ViewSwitch({ view }: { view: SectionId }) {
       return <NotesView />;
     case "friends":
       return <FriendsView />;
+    case "changelog":
+      return <ChangelogView />;
     case "goals":
       return <GoalsView />;
     case "focus":
@@ -322,6 +326,7 @@ export default function App() {
         <QuickCaptureModal />
         <NotificationsPanel />
         <UpdateBanner />
+        <WhatsNewModal />
         {locked && <LockScreen />}
       </div>
     );
@@ -343,6 +348,7 @@ export default function App() {
       <QuickCaptureModal />
       <NotificationsPanel />
       <UpdateBanner />
+      <WhatsNewModal />
       {locked && <LockScreen />}
     </div>
   );
