@@ -33,6 +33,8 @@ import {
   ZoomIn,
   ZoomOut,
   FileText,
+  Check,
+  StickyNote,
   type LucideIcon,
 } from "lucide-react";
 import type { Note, NoteAttachment, NoteGroup } from "../types";
@@ -43,6 +45,7 @@ import { useUiStore } from "../stores/uiStore";
 import {
   useNoteStore,
   useNoteGroupStore,
+  useQuickNoteStore,
   createNote,
   updateNote,
   createNoteGroup,
@@ -50,6 +53,7 @@ import {
 import { useSettingsStore } from "../stores/settingsStore";
 import { PROJECT_COLORS } from "../stores/projectStore";
 import { Button, ColorPicker, ConfirmDialog, EmptyState, IconButton, Modal } from "../components/ui";
+import { StickyNotesBoard } from "../components/notes/StickyNotesBoard";
 
 type GroupFilter = "all" | "ungrouped" | string;
 
@@ -58,7 +62,9 @@ export function NotesView() {
   const lang = useSettingsStore((s) => s.settings.language);
   const notes = useNoteStore((s) => s.items);
   const groups = useNoteGroupStore((s) => s.items);
+  const quickNotes = useQuickNoteStore((s) => s.items);
 
+  const [tab, setTab] = useState<"notes" | "sticky">("notes");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [groupFilter, setGroupFilter] = useState<GroupFilter>("all");
   const [query, setQuery] = useState("");
@@ -111,6 +117,16 @@ export function NotesView() {
   }, []);
 
   const groupMap = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
+
+  const groupCounts = useMemo(() => {
+    const byGroup = new Map<string, number>();
+    let ungrouped = 0;
+    for (const note of notes) {
+      if (note.groupId) byGroup.set(note.groupId, (byGroup.get(note.groupId) ?? 0) + 1);
+      else ungrouped += 1;
+    }
+    return { byGroup, ungrouped };
+  }, [notes]);
 
   const allTags = useMemo(() => {
     const set = new Set<string>();
@@ -330,95 +346,197 @@ export function NotesView() {
 
   return (
     <div className="animate-fade-in flex h-full min-h-0 flex-col">
-      <div className={`mb-5 items-center gap-3.5 ${zen ? "hidden" : "flex"}`}>
-        <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-[15px] border border-white/[0.1] bg-gradient-to-b from-white/[0.13] to-white/[0.03] text-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.12),0_12px_26px_-14px_rgb(var(--c-accent)/0.75)] sm:flex">
-          <NotebookPen size={20} />
-        </span>
-        <div className="min-w-0">
-          <h1 className="page-title truncate">{t("notes.title")}</h1>
-          <p className="mt-1 text-sm text-muted">{t("notes.subtitle")}</p>
+      {!zen && (
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-1 rounded-[14px] border border-white/[0.08] bg-white/[0.03] p-1 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]">
+            <button
+              type="button"
+              onClick={() => setTab("notes")}
+              className={`flex items-center gap-2 rounded-[10px] px-3.5 py-2 text-xs font-medium transition ${
+                tab === "notes"
+                  ? "bg-accent accent-fg shadow-[0_10px_24px_-12px_rgb(var(--c-accent)),inset_0_1px_0_rgb(255_255_255/0.25)]"
+                  : "text-muted hover:bg-white/[0.06] hover:text-content"
+              }`}
+            >
+              <NotebookPen size={14} />
+              {t("notes.tabNotes")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("sticky")}
+              className={`flex items-center gap-2 rounded-[10px] px-3.5 py-2 text-xs font-medium transition ${
+                tab === "sticky"
+                  ? "bg-accent accent-fg shadow-[0_10px_24px_-12px_rgb(var(--c-accent)),inset_0_1px_0_rgb(255_255_255/0.25)]"
+                  : "text-muted hover:bg-white/[0.06] hover:text-content"
+              }`}
+            >
+              <StickyNote size={14} />
+              {t("notes.tabSticky")}
+              {quickNotes.length > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                    tab === "sticky" ? "bg-black/15" : "bg-white/[0.08] text-muted"
+                  }`}
+                >
+                  {quickNotes.length}
+                </span>
+              )}
+            </button>
+          </div>
+          {tab === "notes" && (
+            <Button icon={<Plus size={15} />} onClick={() => setTemplateOpen(true)}>
+              {t("notes.newNote")}
+            </Button>
+          )}
         </div>
-      </div>
+      )}
 
-      <div className="flex min-h-0 flex-1 gap-4">
-        <div className={`card w-48 shrink-0 flex-col p-2 ${zen ? "hidden" : "flex"}`}>
-          <button
-            type="button"
-            onClick={() => setGroupFilter("all")}
-            className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
-              groupFilter === "all" ? "bg-accent/15 text-accent" : "text-muted hover:bg-hover"
-            }`}
-          >
-            <NotebookPen size={14} /> {t("notes.allNotes")}
-          </button>
-          {groups.map((group) => (
-            <div key={group.id} className="group flex items-center">
-              <button
-                type="button"
-                onClick={() => setGroupFilter(group.id)}
-                className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
-                  groupFilter === group.id
-                    ? "bg-accent/15 text-accent"
-                    : "text-muted hover:bg-hover hover:text-content"
-                }`}
-              >
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: group.color }} />
-                <span className="truncate">{group.name}</span>
-              </button>
-              <div className="hidden shrink-0 items-center group-hover:flex">
-                <IconButton
-                  label={t("notes.editGroup")}
-                  onClick={() => setGroupModal({ open: true, group })}
-                  className="h-6 w-6"
-                >
-                  <Pencil size={11} />
-                </IconButton>
-                <IconButton
-                  label={t("common.delete")}
-                  onClick={() => setDeletingGroup(group)}
-                  className="h-6 w-6"
-                >
-                  <Trash2 size={11} />
-                </IconButton>
+      {!zen && (
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="hidden h-16 w-16 shrink-0 items-center justify-center rounded-[20px] border border-accent/25 bg-gradient-to-br from-accent/25 via-accent/10 to-transparent text-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.15),0_20px_44px_-20px_rgb(var(--c-accent)/0.85)] sm:flex">
+              {tab === "notes" ? <NotebookPen size={28} /> : <StickyNote size={28} />}
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-gradient text-4xl font-semibold leading-none tracking-tight sm:text-[42px]">
+                {t("notes.title")}
+              </h1>
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent/10 px-2.5 py-1 text-[11px] font-medium text-accent">
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent shadow-[0_0_6px_rgb(var(--c-accent))]" />
+                  {t(notes.length === 1 ? "notes.notesCountOne" : "notes.notesCount", {
+                    count: notes.length,
+                  })}
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 px-2.5 py-1 text-[11px] font-medium text-amber-300">
+                  <StickyNote size={11} />
+                  {t(
+                    quickNotes.length === 1
+                      ? "notes.stickyCountOne"
+                      : "notes.stickyCount",
+                    { count: quickNotes.length },
+                  )}
+                </span>
               </div>
             </div>
-          ))}
-          <button
-            type="button"
-            onClick={() => setGroupFilter("ungrouped")}
-            className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
-              groupFilter === "ungrouped"
-                ? "bg-accent/15 text-accent"
-                : "text-muted hover:bg-hover"
-            }`}
-          >
-            <span className="h-2 w-2 rounded-full bg-muted/40" /> {t("notes.ungrouped")}
-          </button>
+          </div>
+          <p className="hidden max-w-xs text-right text-xs leading-relaxed text-muted md:block">
+            {t("notes.subtitle")}
+          </p>
+        </div>
+      )}
+
+      {tab === "sticky" ? (
+        <StickyNotesBoard />
+      ) : (
+      <div className="flex min-h-0 flex-1 gap-4">
+        <div className={`card w-[188px] shrink-0 flex-col p-2.5 ${zen ? "hidden" : "hidden lg:flex"}`}>
+          <p className="px-2 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted/60">
+            {t("notes.groups")}
+          </p>
+          <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setGroupFilter("all")}
+              className={`flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[12.5px] font-medium transition ${
+                groupFilter === "all"
+                  ? "bg-accent/[0.13] text-accent shadow-[inset_0_0_0_1px_rgb(var(--c-accent)/0.22)]"
+                  : "text-muted hover:bg-white/[0.05] hover:text-content"
+              }`}
+            >
+              <NotebookPen size={14} className="shrink-0" />
+              <span className="min-w-0 flex-1 truncate">{t("notes.allNotes")}</span>
+              <span className="shrink-0 text-[10px] tabular-nums opacity-60">{notes.length}</span>
+            </button>
+            {groups.map((group) => (
+              <div key={group.id} className="group flex items-center">
+                <button
+                  type="button"
+                  onClick={() => setGroupFilter(group.id)}
+                  className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[12.5px] font-medium transition ${
+                    groupFilter === group.id
+                      ? "bg-accent/[0.13] text-accent shadow-[inset_0_0_0_1px_rgb(var(--c-accent)/0.22)]"
+                      : "text-muted hover:bg-white/[0.05] hover:text-content"
+                  }`}
+                >
+                  <span
+                    className="h-2 w-2 shrink-0 rounded-full"
+                    style={{
+                      backgroundColor: group.color,
+                      boxShadow: `0 0 8px ${group.color}88`,
+                    }}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{group.name}</span>
+                  <span className="shrink-0 text-[10px] tabular-nums opacity-60">
+                    {groupCounts.byGroup.get(group.id) ?? 0}
+                  </span>
+                </button>
+                <div className="hidden shrink-0 items-center group-hover:flex">
+                  <IconButton
+                    label={t("notes.editGroup")}
+                    onClick={() => setGroupModal({ open: true, group })}
+                    className="h-6 w-6"
+                  >
+                    <Pencil size={11} />
+                  </IconButton>
+                  <IconButton
+                    label={t("common.delete")}
+                    onClick={() => setDeletingGroup(group)}
+                    className="h-6 w-6"
+                  >
+                    <Trash2 size={11} />
+                  </IconButton>
+                </div>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => setGroupFilter("ungrouped")}
+              className={`flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-left text-[12.5px] font-medium transition ${
+                groupFilter === "ungrouped"
+                  ? "bg-accent/[0.13] text-accent shadow-[inset_0_0_0_1px_rgb(var(--c-accent)/0.22)]"
+                  : "text-muted hover:bg-white/[0.05] hover:text-content"
+              }`}
+            >
+              <span className="h-2 w-2 shrink-0 rounded-full bg-muted/40" />
+              <span className="min-w-0 flex-1 truncate">{t("notes.ungrouped")}</span>
+              <span className="shrink-0 text-[10px] tabular-nums opacity-60">
+                {groupCounts.ungrouped}
+              </span>
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => setGroupModal({ open: true, group: null })}
-            className="mt-2 flex items-center gap-2 rounded-lg border border-dashed border-white/[0.085] px-2.5 py-1.5 text-xs text-muted transition hover:border-accent/40 hover:text-content"
+            className="mt-2 flex items-center justify-center gap-2 rounded-[10px] border border-dashed border-white/[0.09] px-2.5 py-2 text-xs font-medium text-muted transition hover:border-accent/45 hover:bg-accent/[0.05] hover:text-content"
           >
             <FolderPlus size={14} /> {t("notes.newGroup")}
           </button>
         </div>
 
-        <div className={`card w-64 shrink-0 flex-col overflow-hidden ${zen ? "hidden" : "flex"}`}>
-          <div className="border-b border-white/[0.085] p-2.5">
+        <div className={`card w-[264px] shrink-0 flex-col overflow-hidden ${zen ? "hidden" : "flex"}`}>
+          <div className="border-b border-white/[0.07] p-3">
             <div className="relative">
               <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t("notes.searchNotes")}
-                className="input py-1.5 pl-8 text-xs"
+                className="input py-2 pl-8 pr-8 text-xs"
               />
+              {query && (
+                <button
+                  type="button"
+                  aria-label={t("common.clear")}
+                  onClick={() => setQuery("")}
+                  className="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-muted transition hover:bg-white/[0.08] hover:text-content"
+                >
+                  <X size={12} />
+                </button>
+              )}
             </div>
-            <Button className="mt-2 w-full" icon={<Plus size={15} />} onClick={() => setTemplateOpen(true)}>
-              {t("notes.newNote")}
-            </Button>
             {allTags.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1">
+              <div className="mt-2.5 flex flex-wrap gap-1">
                 <button
                   type="button"
                   onClick={() => setTagFilter(null)}
@@ -447,41 +565,64 @@ export function NotesView() {
               </div>
             )}
           </div>
-          <div className="flex-1 overflow-y-auto p-1.5">
+          <div className="flex items-center justify-between px-4 pb-1 pt-2.5">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted/60">
+              {t("notes.allNotes")}
+            </span>
+            <span className="text-[10px] font-semibold tabular-nums text-muted/60">
+              {visibleNotes.length}
+            </span>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
             {visibleNotes.length === 0 ? (
-              <p className="py-8 text-center text-xs text-muted">{t("notes.noNotes")}</p>
+              <div className="flex flex-col items-center justify-center py-10 text-center">
+                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-[13px] border border-white/[0.08] bg-white/[0.04] text-muted">
+                  <NotebookPen size={17} />
+                </div>
+                <p className="text-xs text-muted">{t("notes.noNotes")}</p>
+              </div>
             ) : (
               visibleNotes.map((note) => (
                 <button
                   key={note.id}
                   type="button"
                   onClick={() => setSelectedId(note.id)}
-                  className={`mb-1 block w-full rounded-lg p-2.5 text-left transition ${
-                    note.id === selectedId ? "bg-accent/10 ring-1 ring-accent/40" : "hover:bg-hover"
+                  className={`group relative mb-1.5 block w-full overflow-hidden rounded-[13px] border p-3 text-left transition-all ${
+                    note.id === selectedId
+                      ? "border-accent/40 bg-gradient-to-br from-accent/[0.16] to-accent/[0.03] shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]"
+                      : "border-white/[0.045] bg-white/[0.02] hover:border-white/[0.1] hover:bg-white/[0.05]"
                   }`}
                 >
+                  {note.id === selectedId && (
+                    <span className="absolute inset-y-3 left-0 w-[3px] rounded-r-full bg-accent shadow-[0_0_10px_rgb(var(--c-accent))]" />
+                  )}
                   <span className="flex items-center gap-1.5">
                     {note.pinned && <Pin size={11} className="shrink-0 text-accent" />}
-                    <span className="min-w-0 flex-1 truncate text-xs font-medium">
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-tight">
                       {note.title || t("notes.untitled")}
                     </span>
                   </span>
-                  <span className="mt-1 block truncate text-[11px] text-muted">
-                    {note.content.replace(/<[^>]+>/g, " ").slice(0, 60) || "—"}
+                  <span className="mt-1 line-clamp-2 block text-[11px] leading-relaxed text-muted">
+                    {note.content
+                      .replace(/<\/(p|h[1-6]|li|blockquote|div)>/gi, " ")
+                      .replace(/<[^>]+>/g, " ")
+                      .replace(/\s+/g, " ")
+                      .trim()
+                      .slice(0, 110) || "—"}
                   </span>
-                  <span className="mt-1 flex items-center gap-1.5 text-[10px] text-muted/70">
+                  <span className="mt-2 flex items-center gap-2 text-[10px] text-muted/70">
                     {note.groupId && groupMap.get(note.groupId) && (
                       <span
-                        className="rounded px-1"
+                        className="max-w-[110px] truncate rounded-full px-1.5 py-0.5 font-medium"
                         style={{
-                          backgroundColor: `${groupMap.get(note.groupId)!.color}22`,
+                          backgroundColor: `${groupMap.get(note.groupId)!.color}20`,
                           color: groupMap.get(note.groupId)!.color,
                         }}
                       >
                         {groupMap.get(note.groupId)!.name}
                       </span>
                     )}
-                    {formatTimeAgo(note.updatedAt, lang)}
+                    <span className="ml-auto shrink-0">{formatTimeAgo(note.updatedAt, lang)}</span>
                   </span>
                 </button>
               ))
@@ -491,35 +632,62 @@ export function NotesView() {
 
         <div className="card flex min-w-0 flex-1 flex-col overflow-hidden">
           {!selectedNote ? (
-            <div className="flex flex-1 items-center justify-center">
+            <div className="relative flex flex-1 items-center justify-center overflow-hidden">
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -top-24 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-accent/10 blur-3xl"
+              />
               <EmptyState
                 icon={<NotebookPen size={22} />}
                 title={t("notes.selectPrompt")}
                 hint={t("notes.noNotesHint")}
+                action={
+                  <Button icon={<Plus size={15} />} onClick={() => setTemplateOpen(true)}>
+                    {t("notes.newNote")}
+                  </Button>
+                }
               />
             </div>
           ) : (
             <>
-              <div className="flex items-center gap-2 border-b border-white/[0.085] px-4 py-2.5">
+              <div className="flex items-center gap-2.5 border-b border-white/[0.07] px-5 py-3">
+                <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-accent/[0.12] text-accent sm:flex">
+                  <FileText size={15} />
+                </span>
                 <input
                   value={selectedNote.title}
                   onChange={(e) => void updateNote(selectedNote.id, { title: e.target.value })}
                   placeholder={t("notes.noteTitlePlaceholder")}
-                  className="min-w-0 flex-1 bg-transparent text-base font-semibold outline-none placeholder:text-muted/60"
+                  className="min-w-0 flex-1 bg-transparent text-lg font-semibold tracking-tight outline-none placeholder:text-muted/45"
                 />
-                <IconButton
-                  label={selectedNote.pinned ? t("common.unpin") : t("common.pin")}
-                  onClick={() => void updateNote(selectedNote.id, { pinned: !selectedNote.pinned })}
-                  className={selectedNote.pinned ? "text-accent" : ""}
-                >
-                  <Pin size={15} />
-                </IconButton>
+                <div className="flex shrink-0 items-center gap-0.5">
+                  <IconButton
+                    label={selectedNote.pinned ? t("common.unpin") : t("common.pin")}
+                    onClick={() => void updateNote(selectedNote.id, { pinned: !selectedNote.pinned })}
+                    className={selectedNote.pinned ? "text-accent" : ""}
+                  >
+                    <Pin size={15} />
+                  </IconButton>
+                  <IconButton
+                    label={zen ? t("notes.exitZen") : t("notes.zen")}
+                    onClick={() => setZen(!zen)}
+                    className={zen ? "text-accent" : ""}
+                  >
+                    {zen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+                  </IconButton>
+                  <IconButton label={t("common.delete")} onClick={() => setDeleting(selectedNote)}>
+                    <Trash2 size={15} />
+                  </IconButton>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.07] px-5 py-2">
                 <select
                   value={selectedNote.groupId ?? ""}
                   onChange={(e) =>
                     void updateNote(selectedNote.id, { groupId: e.target.value || null })
                   }
-                  className="input w-auto py-1 text-xs"
+                  className="input w-auto !rounded-[9px] !py-1 text-[11px]"
                 >
                   <option value="">{t("notes.ungrouped")}</option>
                   {groups.map((group) => (
@@ -528,32 +696,8 @@ export function NotesView() {
                     </option>
                   ))}
                 </select>
-                <IconButton
-                  label={t("notes.exportMd")}
-                  onClick={() => exportNote("md")}
-                >
-                  <FileText size={15} />
-                </IconButton>
-                <IconButton
-                  label={t("notes.exportHtml")}
-                  onClick={() => exportNote("html")}
-                >
-                  <Download size={15} />
-                </IconButton>
-                <IconButton
-                  label={zen ? t("notes.exitZen") : t("notes.zen")}
-                  onClick={() => setZen(!zen)}
-                  className={zen ? "text-accent" : ""}
-                >
-                  {zen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-                </IconButton>
-                <IconButton label={t("common.delete")} onClick={() => setDeleting(selectedNote)}>
-                  <Trash2 size={15} />
-                </IconButton>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 border-b border-white/[0.085] px-4 py-2">
-                <span className="mr-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted/70">
+                <span className="h-4 w-px bg-white/[0.08]" />
+                <span className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted/60">
                   #{t("notes.tags")}
                 </span>
                 {(selectedNote.tags ?? []).map((tag) => (
@@ -583,24 +727,38 @@ export function NotesView() {
                   }}
                   onBlur={addTag}
                   placeholder={t("notes.tagsPlaceholder")}
-                  className="min-w-[140px] flex-1 bg-transparent px-1 py-0.5 text-[11px] outline-none placeholder:text-muted/45"
+                  className="min-w-[120px] flex-1 bg-transparent px-1 py-0.5 text-[11px] outline-none placeholder:text-muted/45"
                 />
+                <div className="ml-auto flex shrink-0 items-center gap-0.5">
+                  <IconButton label={t("notes.exportMd")} onClick={() => exportNote("md")}>
+                    <FileText size={15} />
+                  </IconButton>
+                  <IconButton label={t("notes.exportHtml")} onClick={() => exportNote("html")}>
+                    <Download size={15} />
+                  </IconButton>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-0.5 border-b border-white/[0.085] px-3 py-1.5">
-                {toolbar.map((item, idx) => {
-                  const Icon = item.icon;
-                  return (
-                    <IconButton
-                      key={idx}
-                      label={item.label}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={item.action}
-                    >
-                      <Icon size={15} />
-                    </IconButton>
-                  );
-                })}
+              <div className="border-b border-white/[0.07] bg-black/[0.08] px-4 py-1.5">
+                <div className="flex flex-wrap items-center gap-0.5">
+                  {toolbar.map((item, idx) => {
+                    const Icon = item.icon;
+                    return (
+                      <span key={idx} className="flex items-center">
+                        {(idx === 3 || idx === 9 || idx === 13) && (
+                          <span className="mx-1 h-4 w-px bg-white/[0.09]" />
+                        )}
+                        <IconButton
+                          label={item.label}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={item.action}
+                        >
+                          <Icon size={15} />
+                        </IconButton>
+                      </span>
+                    );
+                  })}
+                </div>
               </div>
 
               <input
@@ -615,21 +773,72 @@ export function NotesView() {
                 }}
               />
 
-              <div
-                ref={editorRef}
-                contentEditable
-                suppressContentEditableWarning
-                data-placeholder={t("notes.placeholder")}
-                onInput={handleInput}
-                onBlur={saveContent}
-                className="rte flex-1 overflow-y-auto px-5 py-4 text-sm leading-relaxed outline-none"
-                style={{ fontSize: `${zoom}%` }}
-              />
+              <div className="relative min-h-0 flex-1 overflow-y-auto">
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-accent/[0.045] to-transparent"
+                />
+                <div className="relative mx-auto w-full max-w-3xl px-5 py-6 sm:px-9 sm:py-8">
+                  <div
+                    ref={editorRef}
+                    contentEditable
+                    suppressContentEditableWarning
+                    data-placeholder={t("notes.placeholder")}
+                    onInput={handleInput}
+                    onBlur={saveContent}
+                    className="rte min-h-[280px] text-[15px] leading-[1.85] outline-none"
+                    style={{ fontSize: `${zoom}%` }}
+                  />
+                  {(selectedNote.attachments?.length ?? 0) > 0 && (
+                    <div className="mt-8 border-t border-white/[0.07] pt-5">
+                      <p className="label mb-3 flex items-center gap-1.5">
+                        <Paperclip size={12} /> {t("notes.attachments")} ·{" "}
+                        {selectedNote.attachments?.length ?? 0}
+                      </p>
+                      <div className="flex flex-wrap gap-3">
+                        {(selectedNote.attachments ?? []).map((att) => (
+                          <div
+                            key={att.id}
+                            className="group relative h-28 w-28 overflow-hidden rounded-[14px] border border-white/[0.1] bg-white/[0.04] shadow-[0_10px_24px_-14px_rgb(0_0_0/0.7)]"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setPreviewAttachment(att)}
+                              className="h-full w-full"
+                              title={att.name}
+                            >
+                              <img
+                                src={att.dataUrl}
+                                alt={att.name}
+                                className="h-full w-full object-cover transition group-hover:scale-105"
+                              />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={t("common.delete")}
+                              onClick={() => removeAttachment(att.id)}
+                              className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition hover:bg-red-500 group-hover:opacity-100"
+                            >
+                              <X size={11} />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
 
-              <div className="flex items-center justify-between border-t border-white/[0.085] px-4 py-1.5 text-[10px] text-muted/80">
-                <span>
-                  {wordCount} {t("notes.words")} ·{" "}
-                  {selectedNote.updatedAt ? formatTimeAgo(selectedNote.updatedAt, lang) : ""}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] bg-black/[0.05] px-5 py-2 text-[11px] text-muted/80">
+                <span className="flex flex-wrap items-center gap-2.5">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">
+                    <Check size={10} /> {t("notes.autosave")}
+                  </span>
+                  <span>
+                    {wordCount} {t("notes.words")}
+                  </span>
+                  <span className="text-muted/40">·</span>
+                  <span>{selectedNote.updatedAt ? formatTimeAgo(selectedNote.updatedAt, lang) : ""}</span>
                 </span>
                 <div className="flex items-center gap-1">
                   <IconButton
@@ -639,7 +848,7 @@ export function NotesView() {
                   >
                     <ZoomOut size={12} />
                   </IconButton>
-                  <span className="w-9 text-center">{zoom}%</span>
+                  <span className="w-9 text-center tabular-nums">{zoom}%</span>
                   <IconButton
                     label={t("notes.zoomIn")}
                     onClick={() => setZoom((z) => Math.min(200, z + 10))}
@@ -649,48 +858,11 @@ export function NotesView() {
                   </IconButton>
                 </div>
               </div>
-
-              {(selectedNote.attachments?.length ?? 0) > 0 && (
-                <div className="border-t border-white/[0.085] bg-black/[0.06] px-4 py-3">
-                  <p className="label mb-2 flex items-center gap-1.5">
-                    <Paperclip size={12} /> {t("notes.attachments")} ·{" "}
-                    {selectedNote.attachments?.length ?? 0}
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {(selectedNote.attachments ?? []).map((att) => (
-                      <div
-                        key={att.id}
-                        className="group relative h-20 w-20 overflow-hidden rounded-[12px] border border-white/[0.1] bg-white/[0.04]"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setPreviewAttachment(att)}
-                          className="h-full w-full"
-                          title={att.name}
-                        >
-                          <img
-                            src={att.dataUrl}
-                            alt={att.name}
-                            className="h-full w-full object-cover transition group-hover:scale-105"
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label={t("common.delete")}
-                          onClick={() => removeAttachment(att.id)}
-                          className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition hover:bg-red-500 group-hover:opacity-100"
-                        >
-                          <X size={11} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
             </>
           )}
         </div>
       </div>
+      )}
 
       <Modal
         open={previewAttachment !== null}

@@ -9,14 +9,14 @@ export const useQuickNoteStore = createCollectionStore<QuickNote>("quickNotes");
 export const useNoteGroupStore = createCollectionStore<NoteGroup>("noteGroups");
 
 export const QUICK_NOTE_COLORS = [
-  "#0066ff",
-  "#34c759",
-  "#ff9f0a",
-  "#ff3b30",
-  "#af52de",
-  "#5ac8fa",
-  "#30d158",
-  "#ff453a",
+  "#ffe37a",
+  "#ffb3c1",
+  "#b8e6a0",
+  "#9fd5f2",
+  "#ffc27d",
+  "#d7c2f7",
+  "#e6f09a",
+  "#ffa898",
 ];
 
 export async function createNote(partial: Partial<Note> = {}): Promise<Note> {

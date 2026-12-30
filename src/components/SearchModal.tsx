@@ -75,7 +75,6 @@ export function SearchModal() {
       { label: "nav.projects", view: "projects", icon: FolderKanban },
       { label: "nav.calendar", view: "calendar", icon: CalendarDays },
       { label: "nav.notes", view: "notes", icon: NotebookPen },
-      { label: "nav.quickNotes", view: "quicknotes", icon: StickyNote },
       { label: "nav.goals", view: "goals", icon: Target },
       { label: "nav.focus", view: "focus", icon: Timer },
       { label: "nav.statistics", view: "statistics", icon: BarChart3 },
@@ -211,7 +210,7 @@ export function SearchModal() {
             id: note.id,
             title: note.content.slice(0, 60),
             sub: "",
-            view: "quicknotes" as SectionId,
+            view: "notes" as SectionId,
           })),
       );
       addGroup(

@@ -3,7 +3,6 @@ import {
   FolderKanban,
   CalendarDays,
   NotebookPen,
-  StickyNote,
   Target,
   Timer,
   BarChart3,
@@ -40,7 +39,6 @@ const GROUPS: { label: TKey; items: NavItem[] }[] = [
       { id: "projects", icon: FolderKanban, label: "nav.projects", accent: "#38bdf8" },
       { id: "calendar", icon: CalendarDays, label: "nav.calendar", accent: "#a78bfa" },
       { id: "notes", icon: NotebookPen, label: "nav.notes", accent: "#fbbf24" },
-      { id: "quicknotes", icon: StickyNote, label: "nav.quickNotes", accent: "#fb923c" },
     ],
   },
   {

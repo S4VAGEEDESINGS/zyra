@@ -346,7 +346,6 @@ export type SectionId =
   | "projects"
   | "calendar"
   | "notes"
-  | "quicknotes"
   | "goals"
   | "focus"
   | "statistics"
