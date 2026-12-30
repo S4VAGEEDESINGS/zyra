@@ -934,6 +934,9 @@ const fr: Record<string, string> = {
   "changelog.more": "de plus",
   "projects.viewNote": "Voir la note",
   "projects.noteEmpty": "Cette note n'a pas encore de contenu.",
+  "personalize.format": "Date et heure",
+  "personalize.fontSizeHint": "Ajustez la taille de base du texte dans toute l'application",
+  "personalize.fontSizeSample": "Voici à quoi ressemblera le texte de l'application.",
 };
 
 export default fr;

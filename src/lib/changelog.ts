@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.10";
+export const APP_VERSION = "2.1.11";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,36 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.11",
+    date: "2026-12-30",
+    changes: [
+      c(
+        "improved",
+        "Personalization Studio redesigned: hero header with active theme summary, modern tabs and richer live previews for themes, backgrounds and fonts.",
+        "Estudio de personalización rediseñado: cabecera con resumen del tema activo, pestañas modernas y vistas previas más ricas para temas, fondos y fuentes.",
+        "Studio de personnalisation repensé : en-tête avec résumé du thème actif, onglets modernes et aperçus plus riches pour thèmes, fonds et polices.",
+        "Personalisierungsstudio neu gestaltet: Kopfzeile mit Übersicht des aktiven Themes, moderne Tabs und reichhaltigere Vorschauen für Themes, Hintergründe und Schriften.",
+        "Estúdio de personalização redesenhado: cabeçalho com resumo do tema ativo, abas modernas e pré-visualizações mais ricas para temas, fundos e fontes.",
+      ),
+      c(
+        "new",
+        "All appearance options now live in Personalization: accent colors, themes, backgrounds, font size and family, custom wallpaper, corner radius, glass blur, UI scale, density, date and time formats, reduce motion and high contrast.",
+        "Todas las opciones de apariencia ahora están en Personalización: colores de acento, temas, fondos, tamaño y familia de fuente, fondo personalizado, radio de esquinas, cristal, escala de interfaz, densidad, formatos de fecha y hora, reducir movimiento y alto contraste.",
+        "Toutes les options d'apparence sont désormais dans Personnalisation : couleurs d'accent, thèmes, fonds, taille et famille de police, fond d'écran personnalisé, rayon des coins, flou du verre, échelle de l'interface, densité, formats de date et d'heure, réduction des mouvements et contraste élevé.",
+        "Alle Darstellungsoptionen befinden sich jetzt in der Personalisierung: Akzentfarben, Themes, Hintergründe, Schriftgröße und -familie, eigenes Hintergrundbild, Eckenradius, Glasunschärfe, UI-Skalierung, Dichte, Datums- und Zeitformate, Bewegungen reduzieren und hoher Kontrast.",
+        "Todas as opções de aparência agora ficam em Personalização: cores de destaque, temas, fundos, tamanho e família da fonte, papel de parede personalizado, raio dos cantos, desfoque do vidro, escala da interface, densidade, formatos de data e hora, reduzir movimento e alto contraste.",
+      ),
+      c(
+        "improved",
+        "Settings is now focused on language, profile, notifications, weather, productivity, focus, data, updates, shortcuts, security and system.",
+        "Ajustes ahora se centra en idioma, perfil, notificaciones, clima, productividad, enfoque, datos, actualizaciones, atajos, seguridad y sistema.",
+        "Paramètres se concentre désormais sur la langue, le profil, les notifications, la météo, la productivité, la concentration, les données, les mises à jour, les raccourcis, la sécurité et le système.",
+        "Einstellungen konzentrieren sich jetzt auf Sprache, Profil, Benachrichtigungen, Wetter, Produktivität, Fokus, Daten, Updates, Tastenkürzel, Sicherheit und System.",
+        "Configurações agora foca em idioma, perfil, notificações, clima, produtividade, foco, dados, atualizações, atalhos, segurança e sistema.",
+      ),
+    ],
+  },
   {
     version: "2.1.10",
     date: "2026-12-30",

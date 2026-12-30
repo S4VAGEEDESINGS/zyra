@@ -17,6 +17,8 @@ import {
   Type as TypeIcon,
   PanelLeft,
   Wand2,
+  Clock,
+  X,
 } from "lucide-react";
 import type { CardStyle, CustomTheme } from "../types";
 import { useT, type TKey } from "../lib/i18n";
@@ -34,7 +36,7 @@ import { useSettingsStore } from "../stores/settingsStore";
 import { useUiStore } from "../stores/uiStore";
 import { newId } from "../lib/ids";
 import { nowISO } from "../lib/date";
-import { Button, ConfirmDialog, IconButton, PageHeader, Toggle } from "../components/ui";
+import { Button, ConfirmDialog, IconButton, Toggle } from "../components/ui";
 
 type Tab = "themes" | "backgrounds" | "cards" | "fonts" | "sidebar" | "custom";
 
@@ -87,6 +89,32 @@ export function PersonalizeView() {
   const [draft, setDraft] = useState<DraftTheme>(emptyDraft);
   const [deletingTheme, setDeletingTheme] = useState<CustomTheme | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
+  const wallpaperInputRef = useRef<HTMLInputElement>(null);
+
+  const activePack = THEME_PACKS.find((p) => p.id === settings.themeId);
+  const activeCustom = settings.customThemes.find((c) => c.id === settings.themeId);
+  const activeThemeName =
+    activeCustom?.name ??
+    activePack?.name ??
+    THEMES.find(
+      (th) => th.accent.toLowerCase() === settings.accentColor.toLowerCase(),
+    )?.name ??
+    settings.accentColor.toUpperCase();
+
+  const onWallpaperPicked = (file: File) => {
+    if (file.size > 2 * 1024 * 1024) {
+      toast(t("settings.wallpaperTooBig"), "error");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        void update({ wallpaperImage: reader.result });
+        toast(t("toast.saved"), "success");
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   const applyPack = (pack: (typeof THEME_PACKS)[number]) => {
     void update({
@@ -225,113 +253,223 @@ export function PersonalizeView() {
 
   return (
     <div className="animate-fade-in">
-      <PageHeader
-        icon={<Palette size={20} />}
-        title={t("personalize.title")}
-        subtitle={t("personalize.subtitle")}
-        actions={
-          <Button variant="outline" icon={<RotateCcw size={14} />} onClick={resetAppearance}>
-            {t("common.reset")}
-          </Button>
-        }
-      />
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="hidden h-16 w-16 shrink-0 items-center justify-center rounded-[20px] border border-accent/25 bg-gradient-to-br from-accent/25 via-accent/10 to-transparent text-accent shadow-[inset_0_1px_0_rgb(255_255_255/0.15),0_20px_44px_-20px_rgb(var(--c-accent)/0.85)] sm:flex">
+            <Palette size={28} />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-gradient text-4xl font-semibold leading-none tracking-tight sm:text-[42px]">
+              {t("personalize.title")}
+            </h1>
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent/10 px-2.5 py-1 text-[11px] font-medium text-accent">
+                <Sparkles size={11} />
+                {activeThemeName}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-muted">
+                {settings.mode === "light" ? (
+                  <Sun size={11} className="text-amber-400" />
+                ) : (
+                  <Moon size={11} className="text-sky-400" />
+                )}
+                {t(settings.mode === "light" ? "personalize.modeLight" : "personalize.modeDark")}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.09] bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-muted">
+                <span
+                  className="h-2.5 w-2.5 rounded-full border border-white/25"
+                  style={{ backgroundColor: settings.accentColor }}
+                />
+                {settings.accentColor.toUpperCase()}
+              </span>
+            </div>
+            <p className="mt-2 text-xs text-muted">{t("personalize.subtitle")}</p>
+          </div>
+        </div>
+        <Button variant="outline" icon={<RotateCcw size={14} />} onClick={resetAppearance}>
+          {t("common.reset")}
+        </Button>
+      </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_336px]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-4">
-          <div className="segmented flex w-full flex-wrap">
+          <div className="flex flex-wrap items-center gap-1 rounded-[16px] border border-white/[0.08] bg-white/[0.03] p-1.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]">
             {TABS.map((item) => {
               const Icon = item.icon;
+              const active = tab === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setTab(item.id)}
-                  className={`segmented-item flex flex-1 items-center justify-center gap-1.5 px-2 py-2 text-[12px] ${
-                    tab === item.id ? "active active-accent" : ""
+                  className={`flex shrink-0 items-center gap-2 rounded-[11px] px-3.5 py-2.5 text-[12.5px] font-medium transition ${
+                    active
+                      ? "bg-accent accent-fg shadow-[0_10px_24px_-12px_rgb(var(--c-accent)),inset_0_1px_0_rgb(255_255_255/0.25)]"
+                      : "text-muted hover:bg-white/[0.06] hover:text-content"
                   }`}
                 >
-                  <Icon size={13} /> {t(item.label)}
+                  <Icon size={14} />
+                  {t(item.label)}
+                  {item.id === "custom" && settings.customThemes.length > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                        active ? "bg-black/15" : "bg-white/[0.08] text-muted"
+                      }`}
+                    >
+                      {settings.customThemes.length}
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
 
           {tab === "themes" && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
               {THEME_PACKS.map((pack) => {
                 const bg = BACKGROUNDS.find((b) => b.id === pack.bgId) ?? BACKGROUNDS[0];
                 const active =
                   settings.themeId === pack.id &&
                   settings.backgroundId === pack.bgId &&
                   settings.accentColor.toLowerCase() === pack.accent.toLowerCase();
+                const isLight = pack.mode === "light";
+                const textColor = isLight ? "#12151f" : "#f4f4f5";
+                const packBg = isLight ? "#eef1f7" : `rgb(${bg.bg.join(",")})`;
                 return (
                   <button
                     key={pack.id}
                     type="button"
                     onClick={() => applyPack(pack)}
-                    className={`group relative overflow-hidden rounded-[16px] border p-3 text-left transition hover:-translate-y-0.5 ${
+                    className={`group relative overflow-hidden rounded-[18px] border p-3 text-left transition-all duration-200 hover:-translate-y-1 ${
                       active
-                        ? "border-accent/70 shadow-[0_0_0_1px_rgb(var(--c-accent)/0.3),0_16px_34px_-20px_rgb(var(--c-accent)/0.6)]"
-                        : "border-white/[0.09] hover:border-white/[0.2]"
+                        ? "border-accent/70 bg-white/[0.025] shadow-[0_0_0_1px_rgb(var(--c-accent)/0.3),0_20px_40px_-22px_rgb(var(--c-accent)/0.65)]"
+                        : "border-white/[0.09] bg-white/[0.015] hover:border-white/[0.22] hover:shadow-[0_18px_34px_-24px_rgb(0_0_0/0.85)]"
                     }`}
-                    style={{
-                      background: `linear-gradient(145deg, rgb(${pack.mode === "light" ? "238,241,247" : bg.bg.join(",")}), rgb(${pack.mode === "light" ? "255,255,255" : bg.elevated.join(",")}))`,
-                    }}
                   >
-                    <div className="mb-3 flex items-center gap-2">
-                      <span
-                        className="h-8 w-8 rounded-full border border-white/25 shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_6px_14px_-6px_rgb(0_0_0/0.6)]"
-                        style={{ backgroundColor: pack.accent }}
-                      />
-                      <span
-                        className="h-8 w-8 rounded-full border border-white/15"
-                        style={{ backgroundColor: pack.glow2, opacity: 0.85 }}
-                      />
-                      <span className="ml-auto flex items-center gap-1">
-                        {active && (
-                          <span
-                            className="flex h-5 w-5 items-center justify-center rounded-full"
-                            style={{ backgroundColor: pack.accent, color: contrastText(pack.accent) }}
-                          >
-                            <Check size={12} />
-                          </span>
-                        )}
-                      </span>
-                    </div>
                     <div
-                      className="rounded-[10px] border px-2.5 py-2"
+                      className="relative mb-3 flex h-[108px] gap-2 overflow-hidden rounded-[12px] border p-2"
                       style={{
-                        background:
-                          pack.mode === "light"
-                            ? "rgba(255,255,255,0.75)"
-                            : "rgba(255,255,255,0.07)",
-                        borderColor:
-                          pack.mode === "light"
-                            ? "rgba(15,23,42,0.12)"
-                            : "rgba(255,255,255,0.13)",
-                        color: pack.mode === "light" ? "#12151f" : "#f4f4f5",
+                        backgroundColor: packBg,
+                        borderColor: isLight ? "rgba(15,23,42,0.1)" : "rgba(255,255,255,0.1)",
                       }}
                     >
-                      <p
-                        className="text-[13px] font-semibold tracking-tight"
+                      <div
+                        className="flex w-[30%] flex-col gap-1.5 rounded-[8px] p-1.5"
                         style={{
-                          fontFamily: FONTS.find((f) => f.id === pack.fontId)?.heading,
-                          color: pack.mode === "light" ? "#12151f" : "#f4f4f5",
+                          backgroundColor: isLight ? "rgba(255,255,255,0.6)" : "rgba(255,255,255,0.06)",
                         }}
                       >
-                        {pack.name}
-                      </p>
-                      <p
-                        className="mt-1 text-[10px] leading-snug"
-                        style={{
-                          color:
-                            pack.mode === "light"
-                              ? "rgba(30,38,55,0.72)"
-                              : "rgba(228,231,240,0.72)",
-                        }}
-                      >
-                        {settings.language === "es" ? pack.descEs : pack.descEn}
-                      </p>
+                        <div className="flex items-center gap-1">
+                          <span
+                            className="h-2.5 w-2.5 rounded-[3px]"
+                            style={{ backgroundColor: pack.accent }}
+                          />
+                          <span
+                            className="h-1.5 flex-1 rounded-full"
+                            style={{ backgroundColor: textColor, opacity: 0.35 }}
+                          />
+                        </div>
+                        {[0, 1, 2, 3].map((i) => (
+                          <div
+                            key={i}
+                            className="h-1.5 rounded-full"
+                            style={{
+                              backgroundColor: i === 1 ? pack.accent : textColor,
+                              opacity: i === 1 ? 0.9 : 0.14,
+                              width: i === 1 ? "88%" : "68%",
+                            }}
+                          />
+                        ))}
+                        <div className="mt-auto flex items-center gap-1">
+                          <span
+                            className="h-4 w-4 rounded-full"
+                            style={{ backgroundColor: pack.glow2 }}
+                          />
+                          <span
+                            className="h-1.5 flex-1 rounded-full"
+                            style={{ backgroundColor: textColor, opacity: 0.2 }}
+                          />
+                        </div>
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                        <div className="flex items-center justify-between gap-1">
+                          <span
+                            className="h-2 w-1/2 rounded-full"
+                            style={{ backgroundColor: textColor, opacity: 0.75 }}
+                          />
+                          <span
+                            className="h-4 w-8 rounded-full"
+                            style={{ backgroundColor: pack.accent }}
+                          />
+                        </div>
+                        <div
+                          className="flex-1 rounded-[8px] border p-2"
+                          style={{
+                            backgroundColor: isLight
+                              ? "rgba(255,255,255,0.72)"
+                              : "rgba(255,255,255,0.07)",
+                            borderColor: isLight
+                              ? "rgba(15,23,42,0.1)"
+                              : "rgba(255,255,255,0.13)",
+                          }}
+                        >
+                          <div
+                            className="h-1.5 w-2/3 rounded-full"
+                            style={{ backgroundColor: textColor, opacity: 0.6 }}
+                          />
+                          <div
+                            className="mt-1.5 h-1 w-full rounded-full"
+                            style={{ backgroundColor: textColor, opacity: 0.18 }}
+                          />
+                          <div
+                            className="mt-1 h-1 w-4/5 rounded-full"
+                            style={{ backgroundColor: textColor, opacity: 0.18 }}
+                          />
+                          <div className="mt-2 flex items-center gap-1">
+                            <span
+                              className="h-3 w-3 rounded-full"
+                              style={{ backgroundColor: pack.accent, opacity: 0.8 }}
+                            />
+                            <span
+                              className="h-1 w-10 rounded-full"
+                              style={{ backgroundColor: textColor, opacity: 0.25 }}
+                            />
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <div
+                            className="h-4 rounded-[6px]"
+                            style={{ backgroundColor: pack.accent, opacity: 0.88 }}
+                          />
+                          <div
+                            className="h-4 rounded-[6px]"
+                            style={{ backgroundColor: textColor, opacity: 0.1 }}
+                          />
+                        </div>
+                      </div>
+                      {active && (
+                        <span
+                          className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full shadow-[0_4px_10px_-4px_rgb(0_0_0/0.7)]"
+                          style={{ backgroundColor: pack.accent, color: contrastText(pack.accent) }}
+                        >
+                          <Check size={12} />
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-start justify-between gap-2 px-0.5 pb-0.5">
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-semibold tracking-tight">
+                          {pack.name}
+                        </p>
+                        <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-muted">
+                          {settings.language === "es" ? pack.descEs : pack.descEn}
+                        </p>
+                      </div>
+                      {active && (
+                        <span className="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-accent">
+                          {t("personalize.inUse")}
+                        </span>
+                      )}
                     </div>
                   </button>
                 );
@@ -340,34 +478,110 @@ export function PersonalizeView() {
           )}
 
           {tab === "backgrounds" && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-              {BACKGROUNDS.map((bg) => {
-                const active = settings.backgroundId === bg.id && !settings.customThemes.some((c) => c.id === settings.themeId);
-                const accentRgb = hexToRgbString(settings.accentColor);
-                return (
-                  <button
-                    key={bg.id}
-                    type="button"
-                    onClick={() => void update({ backgroundId: bg.id })}
-                    className={`group relative overflow-hidden rounded-[16px] border p-2 text-left transition hover:-translate-y-0.5 ${
-                      active
-                        ? "border-accent/70 shadow-[0_0_0_1px_rgb(var(--c-accent)/0.3)]"
-                        : "border-white/[0.09] hover:border-white/[0.2]"
-                    }`}
+            <div className="space-y-4">
+              <div className="card relative overflow-hidden p-4">
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-accent/10 blur-3xl"
+                />
+                <div className="relative flex flex-wrap items-center gap-4">
+                  <div
+                    className="h-20 w-32 shrink-0 overflow-hidden rounded-[12px] border border-white/[0.1] bg-cover bg-center shadow-[0_12px_28px_-16px_rgb(0_0_0/0.8)]"
+                    style={{
+                      backgroundImage: settings.wallpaperImage
+                        ? `url("${settings.wallpaperImage}")`
+                        : "linear-gradient(135deg, rgb(var(--c-surface)), rgb(var(--c-elevated)))",
+                    }}
                   >
-                    <span
-                      className="mb-2 block h-20 w-full rounded-[10px] border border-white/[0.08]"
-                      style={{
-                        background: `radial-gradient(120px 70px at 20% 10%, rgb(${accentRgb} / 0.45), transparent 70%), linear-gradient(135deg, rgb(${bg.bg.join(",")}), rgb(${bg.elevated.join(",")}))`,
-                      }}
-                    />
-                    <span className="flex items-center justify-between px-1 pb-0.5 text-xs">
-                      <span className="font-medium">{bg.name}</span>
-                      <span className="chip !px-1.5 !py-0 text-[9px] capitalize">{bg.pattern}</span>
-                    </span>
-                  </button>
-                );
-              })}
+                    {!settings.wallpaperImage && (
+                      <div className="flex h-full w-full items-center justify-center text-muted/50">
+                        <ImageIcon size={22} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-2 text-sm font-medium">
+                      <ImageIcon size={14} className="text-accent" />
+                      {t("settings.wallpaper")}
+                    </p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                      {t("settings.wallpaperHint")}
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <input
+                        ref={wallpaperInputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) onWallpaperPicked(file);
+                          e.target.value = "";
+                        }}
+                      />
+                      <Button
+                        variant="outline"
+                        icon={<Upload size={13} />}
+                        onClick={() => wallpaperInputRef.current?.click()}
+                      >
+                        {t("settings.wallpaper")}
+                      </Button>
+                      {settings.wallpaperImage && (
+                        <Button
+                          variant="ghost"
+                          icon={<X size={13} />}
+                          onClick={() => void update({ wallpaperImage: "" })}
+                        >
+                          {t("settings.wallpaperRemove")}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {BACKGROUNDS.map((bg) => {
+                  const active =
+                    settings.backgroundId === bg.id &&
+                    !settings.customThemes.some((c) => c.id === settings.themeId);
+                  const accentRgb = hexToRgbString(settings.accentColor);
+                  return (
+                    <button
+                      key={bg.id}
+                      type="button"
+                      onClick={() => void update({ backgroundId: bg.id })}
+                      className={`group relative overflow-hidden rounded-[16px] border p-2 text-left transition-all duration-200 hover:-translate-y-1 ${
+                        active
+                          ? "border-accent/70 bg-accent/[0.04] shadow-[0_0_0_1px_rgb(var(--c-accent)/0.3),0_16px_32px_-22px_rgb(var(--c-accent)/0.6)]"
+                          : "border-white/[0.09] bg-white/[0.015] hover:border-white/[0.22]"
+                      }`}
+                    >
+                      <span
+                        className="relative mb-2 block h-24 w-full overflow-hidden rounded-[11px] border border-white/[0.08]"
+                        style={{
+                          background: `radial-gradient(120px 70px at 20% 10%, rgb(${accentRgb} / 0.45), transparent 70%), linear-gradient(135deg, rgb(${bg.bg.join(",")}), rgb(${bg.elevated.join(",")}))`,
+                        }}
+                      >
+                        <span className="absolute left-2.5 top-2.5 h-1.5 w-9 rounded-full bg-white/25" />
+                        <span className="absolute left-2.5 top-5 h-7 w-14 rounded-[7px] border border-white/10 bg-white/[0.08]" />
+                        <span className="absolute bottom-2.5 right-2.5 h-6 w-9 rounded-[7px] border border-white/10 bg-white/[0.06]" />
+                        {active && (
+                          <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-accent accent-fg shadow-[0_4px_10px_-4px_rgb(0_0_0/0.7)]">
+                            <Check size={12} />
+                          </span>
+                        )}
+                      </span>
+                      <span className="flex items-center justify-between gap-1 px-1 pb-0.5 text-xs">
+                        <span className="truncate font-medium">{bg.name}</span>
+                        <span className="chip shrink-0 !px-1.5 !py-0 text-[9px] capitalize">
+                          {bg.pattern}
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -380,16 +594,20 @@ export function PersonalizeView() {
                     key={style.id}
                     type="button"
                     onClick={() => void update({ cardStyle: style.id })}
-                    className={`rounded-[16px] border p-3 text-left transition hover:-translate-y-0.5 ${
+                    className={`relative overflow-hidden rounded-[16px] border p-3 text-left transition-all duration-200 hover:-translate-y-1 ${
                       active
-                        ? "border-accent/70 bg-accent/[0.06]"
-                        : "border-white/[0.09] bg-white/[0.02] hover:border-white/[0.2]"
+                        ? "border-accent/70 bg-accent/[0.06] shadow-[0_0_0_1px_rgb(var(--c-accent)/0.25)]"
+                        : "border-white/[0.09] bg-white/[0.02] hover:border-white/[0.22]"
                     }`}
                   >
+                    {active && (
+                      <span className="absolute right-3 top-3 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-accent accent-fg shadow-[0_4px_10px_-4px_rgb(0_0_0/0.7)]">
+                        <Check size={12} />
+                      </span>
+                    )}
                     <CardStylePreview cardStyle={style.id} />
                     <p className="mt-3 flex items-center gap-1.5 text-sm font-medium">
                       {style.name}
-                      {active && <Check size={13} className="text-accent" />}
                     </p>
                     <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
                       {settings.language === "es" ? style.descEs : style.descEn}
@@ -401,44 +619,80 @@ export function PersonalizeView() {
           )}
 
           {tab === "fonts" && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {FONTS.map((font) => {
-                const active = settings.fontId === font.id;
-                return (
-                  <button
-                    key={font.id}
-                    type="button"
-                    onClick={() => void update({ fontId: font.id })}
-                    className={`rounded-[16px] border p-4 text-left transition hover:-translate-y-0.5 ${
-                      active
-                        ? "border-accent/70 bg-accent/[0.06]"
-                        : "border-white/[0.09] bg-white/[0.02] hover:border-white/[0.2]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span
-                        className="text-2xl font-semibold tracking-tight"
-                        style={{ fontFamily: font.heading }}
-                      >
-                        Aa
-                      </span>
-                      <span
-                        className="text-xs text-muted"
+            <div className="space-y-4">
+              <div className="card p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="flex items-center gap-2 text-sm font-medium">
+                      <TypeIcon size={14} className="text-accent" />
+                      {t("settings.fontSize")}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      {t("personalize.fontSizeHint")}
+                    </p>
+                  </div>
+                  <span className="rounded-full border border-white/[0.08] bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold tabular-nums text-muted">
+                    {settings.fontSize}px
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={12}
+                  max={18}
+                  value={settings.fontSize}
+                  onChange={(e) => void update({ fontSize: Number(e.target.value) })}
+                  className="mt-3 w-full accent-[rgb(var(--c-accent))]"
+                />
+                <p
+                  className="mt-3 rounded-[12px] border border-white/[0.06] bg-white/[0.025] px-3.5 py-3 leading-relaxed text-content/90"
+                  style={{ fontSize: `${settings.fontSize}px` }}
+                >
+                  {t("personalize.fontSizeSample")}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {FONTS.map((font) => {
+                  const active = settings.fontId === font.id;
+                  return (
+                    <button
+                      key={font.id}
+                      type="button"
+                      onClick={() => void update({ fontId: font.id })}
+                      className={`relative overflow-hidden rounded-[16px] border p-4 text-left transition-all duration-200 hover:-translate-y-1 ${
+                        active
+                          ? "border-accent/70 bg-accent/[0.06] shadow-[0_0_0_1px_rgb(var(--c-accent)/0.25)]"
+                          : "border-white/[0.09] bg-white/[0.02] hover:border-white/[0.22]"
+                      }`}
+                    >
+                      {active && (
+                        <span className="absolute right-3 top-3 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-accent accent-fg shadow-[0_4px_10px_-4px_rgb(0_0_0/0.7)]">
+                          <Check size={12} />
+                        </span>
+                      )}
+                      <div className="flex items-start justify-between gap-2 pr-7">
+                        <span
+                          className="text-3xl font-semibold leading-none tracking-tight"
+                          style={{ fontFamily: font.heading }}
+                        >
+                          Aa
+                        </span>
+                        <span
+                          className="mt-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted"
+                          style={{ fontFamily: font.body }}
+                        >
+                          {font.name}
+                        </span>
+                      </div>
+                      <p
+                        className="mt-3 truncate text-xs text-muted"
                         style={{ fontFamily: font.body }}
                       >
-                        {font.name}
-                      </span>
-                      {active && <Check size={14} className="text-accent" />}
-                    </div>
-                    <p
-                      className="mt-2 truncate text-xs text-muted"
-                      style={{ fontFamily: font.body }}
-                    >
-                      The quick brown fox · 0123456789
-                    </p>
-                  </button>
-                );
-              })}
+                        The quick brown fox · 0123456789
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
@@ -451,16 +705,20 @@ export function PersonalizeView() {
                     key={style.id}
                     type="button"
                     onClick={() => void update({ sidebarStyle: style.id })}
-                    className={`rounded-[16px] border p-3 text-left transition hover:-translate-y-0.5 ${
+                    className={`relative overflow-hidden rounded-[16px] border p-3 text-left transition-all duration-200 hover:-translate-y-1 ${
                       active
-                        ? "border-accent/70 bg-accent/[0.06]"
-                        : "border-white/[0.09] bg-white/[0.02] hover:border-white/[0.2]"
+                        ? "border-accent/70 bg-accent/[0.06] shadow-[0_0_0_1px_rgb(var(--c-accent)/0.25)]"
+                        : "border-white/[0.09] bg-white/[0.02] hover:border-white/[0.22]"
                     }`}
                   >
+                    {active && (
+                      <span className="absolute right-3 top-3 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-accent accent-fg shadow-[0_4px_10px_-4px_rgb(0_0_0/0.7)]">
+                        <Check size={12} />
+                      </span>
+                    )}
                     <SidebarStylePreview style={style.id} />
                     <p className="mt-3 flex items-center gap-1.5 text-sm font-medium">
                       {style.name}
-                      {active && <Check size={13} className="text-accent" />}
                     </p>
                     <p className="mt-0.5 text-[11px] leading-relaxed text-muted">
                       {settings.language === "es" ? style.descEs : style.descEn}
@@ -685,15 +943,26 @@ export function PersonalizeView() {
         </div>
 
         <aside className="min-w-0 space-y-4 xl:sticky xl:top-0 xl:self-start">
-          <div className="card p-4">
-            <p className="mb-3 flex items-center gap-2 text-sm font-medium">
+          <div className="card relative overflow-hidden p-4">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -right-16 -top-20 h-48 w-48 rounded-full bg-accent/10 blur-3xl"
+            />
+            <p className="relative mb-3 flex items-center gap-2 text-sm font-medium">
               <Sparkles size={14} className="text-accent" /> {t("personalize.preview")}
+              <span className="ml-auto rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-emerald-300">
+                Live
+              </span>
             </p>
-            <LivePreview />
+            <div className="relative">
+              <LivePreview />
+            </div>
           </div>
 
           <div className="card p-4">
-            <p className="mb-3 text-sm font-medium">{t("personalize.quickSettings")}</p>
+            <p className="mb-3.5 flex items-center gap-2 text-sm font-medium">
+              <Wand2 size={14} className="text-accent" /> {t("personalize.quickSettings")}
+            </p>
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-xs">
@@ -735,106 +1004,158 @@ export function PersonalizeView() {
                         onClick={() =>
                           void update({ themeId: theme.id, accentColor: theme.accent })
                         }
-                        className={`flex h-6 w-6 items-center justify-center rounded-full border border-white/20 transition hover:scale-110 ${
+                        className={`flex h-7 w-7 items-center justify-center rounded-full border border-white/20 shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_4px_10px_-5px_rgb(0_0_0/0.7)] transition hover:scale-110 ${
                           active
-                            ? "ring-2 ring-[rgb(var(--c-text))] ring-offset-2 ring-offset-[rgb(var(--c-surface))]"
+                            ? "ring-2 ring-white/85 ring-offset-2 ring-offset-[rgb(var(--c-surface))]"
                             : ""
                         }`}
                         style={{ backgroundColor: theme.accent }}
                       >
-                        {active && <Check size={11} style={{ color: contrastText(theme.accent) }} />}
+                        {active && (
+                          <Check size={12} style={{ color: contrastText(theme.accent) }} />
+                        )}
                       </button>
                     );
                   })}
                   <input
                     type="color"
                     aria-label={t("personalize.accentColor")}
-                    value={settings.accentColor}
+                    value={/^#[0-9a-fA-F]{6}$/.test(settings.accentColor) ? settings.accentColor : "#ef4444"}
                     onChange={(e) =>
                       void update({ themeId: "custom", accentColor: e.target.value })
                     }
-                    className="color-input !h-6 !w-6"
+                    className="color-input !h-7 !w-7"
                   />
                 </div>
               </div>
 
-              <div>
-                <div className="mb-1 flex items-center justify-between text-[11px] text-muted">
-                  <span>{t("personalize.radius")}</span>
-                  <span>{settings.cardRadius}px</span>
+              <div className="space-y-3.5 border-t border-white/[0.07] pt-4">
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted">
+                    <span>{t("personalize.radius")}</span>
+                    <span className="rounded-full border border-white/[0.07] bg-white/[0.04] px-2 py-0.5 font-medium tabular-nums">
+                      {settings.cardRadius}px
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={6}
+                    max={28}
+                    value={settings.cardRadius}
+                    onChange={(e) => void update({ cardRadius: Number(e.target.value) })}
+                    className="w-full accent-[rgb(var(--c-accent))]"
+                  />
                 </div>
-                <input
-                  type="range"
-                  min={6}
-                  max={28}
-                  value={settings.cardRadius}
-                  onChange={(e) => void update({ cardRadius: Number(e.target.value) })}
-                  className="w-full accent-[rgb(var(--c-accent))]"
-                />
-              </div>
 
-              <div>
-                <div className="mb-1 flex items-center justify-between text-[11px] text-muted">
-                  <span>{t("personalize.glass")}</span>
-                  <span>{settings.glassBlur}px</span>
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted">
+                    <span>{t("personalize.glass")}</span>
+                    <span className="rounded-full border border-white/[0.07] bg-white/[0.04] px-2 py-0.5 font-medium tabular-nums">
+                      {settings.glassBlur}px
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={48}
+                    value={settings.glassBlur}
+                    onChange={(e) => void update({ glassBlur: Number(e.target.value) })}
+                    className="w-full accent-[rgb(var(--c-accent))]"
+                  />
                 </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={48}
-                  value={settings.glassBlur}
-                  onChange={(e) => void update({ glassBlur: Number(e.target.value) })}
-                  className="w-full accent-[rgb(var(--c-accent))]"
-                />
-              </div>
 
-              <div>
-                <div className="mb-1 flex items-center justify-between text-[11px] text-muted">
-                  <span>{t("personalize.uiScale")}</span>
-                  <span>{settings.uiScale}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={80}
-                  max={130}
-                  step={5}
-                  value={settings.uiScale}
-                  onChange={(e) => void update({ uiScale: Number(e.target.value) })}
-                  className="w-full accent-[rgb(var(--c-accent))]"
-                />
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-xs">{t("personalize.density")}</span>
-                <div className="segmented">
-                  {(["comfortable", "compact"] as const).map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => void update({ density: d })}
-                      className={`segmented-item ${settings.density === d ? "active active-accent" : ""}`}
-                    >
-                      {t(d === "comfortable" ? "personalize.comfortable" : "personalize.compact")}
-                    </button>
-                  ))}
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between text-[11px] text-muted">
+                    <span>{t("personalize.uiScale")}</span>
+                    <span className="rounded-full border border-white/[0.07] bg-white/[0.04] px-2 py-0.5 font-medium tabular-nums">
+                      {settings.uiScale}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={80}
+                    max={130}
+                    step={5}
+                    value={settings.uiScale}
+                    onChange={(e) => void update({ uiScale: Number(e.target.value) })}
+                    className="w-full accent-[rgb(var(--c-accent))]"
+                  />
                 </div>
               </div>
 
-              <div className="flex items-center justify-between">
-                <span className="text-xs">{t("personalize.reduceMotion")}</span>
-                <Toggle
-                  checked={settings.reduceMotion}
-                  onChange={(reduceMotion) => void update({ reduceMotion })}
-                  label={t("personalize.reduceMotion")}
-                />
+              <div className="space-y-2.5 border-t border-white/[0.07] pt-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs">{t("personalize.density")}</span>
+                  <div className="segmented">
+                    {(["comfortable", "compact"] as const).map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => void update({ density: d })}
+                        className={`segmented-item ${settings.density === d ? "active active-accent" : ""}`}
+                      >
+                        {t(d === "comfortable" ? "personalize.comfortable" : "personalize.compact")}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs">{t("personalize.reduceMotion")}</span>
+                  <Toggle
+                    checked={settings.reduceMotion}
+                    onChange={(reduceMotion) => void update({ reduceMotion })}
+                    label={t("personalize.reduceMotion")}
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs">{t("personalize.highContrast")}</span>
+                  <Toggle
+                    checked={settings.highContrast}
+                    onChange={(highContrast) => void update({ highContrast })}
+                    label={t("personalize.highContrast")}
+                  />
+                </div>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs">{t("personalize.highContrast")}</span>
-                <Toggle
-                  checked={settings.highContrast}
-                  onChange={(highContrast) => void update({ highContrast })}
-                  label={t("personalize.highContrast")}
-                />
+
+              <div className="space-y-3 border-t border-white/[0.07] pt-4">
+                <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted/60">
+                  <Clock size={11} /> {t("personalize.format")}
+                </p>
+                <div>
+                  <label className="label">{t("settings.dateFormat")}</label>
+                  <select
+                    value={settings.dateFormat}
+                    onChange={(e) => void update({ dateFormat: e.target.value })}
+                    className="input !py-1.5 text-xs"
+                  >
+                    <option value="yyyy-MM-dd">2026-12-29</option>
+                    <option value="dd/MM/yyyy">29/12/2026</option>
+                    <option value="MM/dd/yyyy">12/29/2026</option>
+                    <option value="dd.MM.yyyy">29.12.2026</option>
+                  </select>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs">{t("settings.timeFormat")}</span>
+                  <div className="segmented">
+                    {(
+                      [
+                        ["HH:mm", "14:30"],
+                        ["hh:mm a", "2:30 PM"],
+                      ] as const
+                    ).map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => void update({ timeFormat: value })}
+                        className={`segmented-item ${
+                          settings.timeFormat === value ? "active active-accent" : ""
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
