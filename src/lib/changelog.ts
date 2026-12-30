@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.11";
+export const APP_VERSION = "2.1.12";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,28 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.12",
+    date: "2026-12-30",
+    changes: [
+      c(
+        "improved",
+        "Tools section completely redesigned: grouped tool dock, tool header, and polished layouts for every tool (calculator with keypad and history, circular stopwatch and timer, password strength meter, converter cards, color picker, split Markdown editor/preview, drag-and-drop image editor, text counter and system info cards).",
+        "Apartado Herramientas rediseñado por completo: dock agrupado, cabecera de herramienta y diseños renovados para todas (calculadora con teclado e historial, cronómetro y temporizador circulares, medidor de seguridad de contraseñas, tarjetas de conversión, selector de color, editor/vista previa Markdown, editor de imágenes con arrastrar y soltar, contador de texto y tarjetas de sistema).",
+        "Section Outils entièrement repensée : dock groupé, en-tête d'outil et mises en page soignées pour chaque outil (calculatrice avec clavier et historique, chronomètre et minuteur circulaires, indicateur de force du mot de passe, cartes de conversion, sélecteur de couleur, éditeur/aperçu Markdown, éditeur d'images par glisser-déposer, compteur de texte et cartes système).",
+        "Werkzeugbereich komplett neu gestaltet: gruppiertes Dock, Werkzeug-Kopfzeile und aufgewertete Layouts für alle Werkzeuge (Rechner mit Tastatur und Verlauf, runder Sekundenzeiger und Timer, Passwortstärke-Anzeige, Umrechnungskarten, Farbwähler, geteilter Markdown-Editor/Vorschau, Bildeditor mit Drag & Drop, Textzähler und Systeminfo-Karten).",
+        "Seção Ferramentas totalmente redesenhada: dock agrupado, cabeçalho da ferramenta e layouts refinados para todas (calculadora com teclado e histórico, cronômetro e timer circulares, medidor de força de senha, cartões de conversão, seletor de cor, editor/pré-visualização Markdown, editor de imagens com arrastar e soltar, contador de texto e cartões de sistema).",
+      ),
+      c(
+        "fixed",
+        "Calculator now includes the + key, live result preview and a history panel; image editor accepts drag and drop.",
+        "La calculadora ahora incluye la tecla +, vista previa del resultado en vivo y panel de historial; el editor de imágenes acepta arrastrar y soltar.",
+        "La calculatrice inclut désormais la touche +, l'aperçu du résultat en direct et un panneau d'historique ; l'éditeur d'images accepte le glisser-déposer.",
+        "Der Rechner enthält jetzt die +-Taste, Live-Ergebnisvorschau und ein Verlaufsfenster; der Bildeditor unterstützt Drag & Drop.",
+        "A calculadora agora inclui a tecla +, pré-visualização do resultado ao vivo e painel de histórico; o editor de imagens aceita arrastar e soltar.",
+      ),
+    ],
+  },
   {
     version: "2.1.11",
     date: "2026-12-30",
