@@ -172,6 +172,38 @@ describe("colaboración en proyectos", () => {
     ]);
   });
 
+  it("registra actividad de invitaciones, tablero y chat", async () => {
+    await loginAs("act-owner@zyra.app", "ActOwner");
+    const project = makeProject("pact", "Actividad");
+    await useCollabStore.getState().invite(project, [], "act-viewer@zyra.app", "viewer");
+    let doc = useCollabStore.getState().docs.find((d) => d.id === "pact");
+    expect(doc?.activity?.map((a) => a.type)).toEqual(["member_invited"]);
+
+    await useCollabStore.getState().saveCards("pact", [makeCard("ca", "pact")]);
+    doc = useCollabStore.getState().docs.find((d) => d.id === "pact");
+    expect(doc?.activity?.[doc.activity.length - 1]).toMatchObject({
+      type: "card_added",
+      target: "Idea",
+      actorName: "ActOwner",
+    });
+
+    await useCollabStore.getState().sendChatNote("pact", "hola equipo", "#fef08a");
+    doc = useCollabStore.getState().docs.find((d) => d.id === "pact");
+    expect(doc?.activity?.[doc.activity.length - 1]).toMatchObject({
+      type: "chat_note",
+      target: "hola equipo",
+    });
+
+    await loginAs("act-viewer@zyra.app", "ActViewer");
+    await useCollabStore.getState().load();
+    await useCollabStore.getState().acceptInvite("pact");
+    doc = useCollabStore.getState().docs.find((d) => d.id === "pact");
+    expect(doc?.activity?.[doc.activity.length - 1]).toMatchObject({
+      type: "member_joined",
+      actorName: "ActViewer",
+    });
+  });
+
   it("solo el propietario puede invitar, expulsar o borrar el proyecto compartido", async () => {
     await loginAs("owner2@zyra.app", "Owner2");
     const project = makeProject("p2", "Secreto");

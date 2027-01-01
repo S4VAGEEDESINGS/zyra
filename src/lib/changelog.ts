@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.19";
+export const APP_VERSION = "2.1.20";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,20 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.20",
+    date: "2027-01-01",
+    changes: [
+      c(
+        "new",
+        "Projects page now has a Recent activity card before entering any project: see who invited or joined, who added, edited, moved or deleted board notes, who posted chat notes or shared files and who edited project details, across all your projects with relative time. Click an update to jump straight to that project or its chat.",
+        "La página de Proyectos ahora muestra una tarjeta de Actividad reciente antes de entrar a cualquier proyecto: mira quién invitó o se unió, quién añadió, editó, movió o eliminó notas del tablero, quién publicó notas o compartió archivos en el chat y quién editó los datos del proyecto, de todos tus proyectos con hora relativa. Pulsa una novedad para ir directo a ese proyecto o su chat.",
+        "La page Projets affiche désormais une carte Activité récente avant d'entrer dans un projet : vois qui a invité ou rejoint, qui a ajouté, modifié, déplacé ou supprimé des notes du tableau, qui a publié des notes ou partagé des fichiers dans le chat et qui a modifié les infos du projet, sur tous tes projets avec l'heure relative. Clique sur une mise à jour pour ouvrir le projet ou son chat.",
+        "Die Projekte-Seite zeigt jetzt vor dem Öffnen eines Projekts eine Karte „Letzte Aktivität“: Sieh, wer eingeladen hat oder beigetreten ist, wer Board-Notizen hinzugefügt, bearbeitet, verschoben oder gelöscht hat, wer Chat-Notizen gepostet oder Dateien geteilt hat und wer Projektdetails bearbeitet hat – projektübergreifend mit relativer Zeit. Klicke auf ein Update, um direkt zum Projekt oder Chat zu springen.",
+        "A página Projetos agora mostra um cartão de Atividade recente antes de entrar em qualquer projeto: vê quem convidou ou se juntou, quem adicionou, editou, moveu ou eliminou notas do quadro, quem publicou notas ou partilhou ficheiros no chat e quem editou os detalhes do projeto, em todos os teus projetos com tempo relativo. Clica numa novidade para abrir logo esse projeto ou o seu chat.",
+      ),
+    ],
+  },
   {
     version: "2.1.19",
     date: "2027-01-01",

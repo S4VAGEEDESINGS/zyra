@@ -283,6 +283,30 @@ export interface ProjectChatNote {
   createdAt: string;
 }
 
+export type ProjectActivityType =
+  | "member_invited"
+  | "member_joined"
+  | "member_removed"
+  | "member_role"
+  | "card_added"
+  | "card_updated"
+  | "card_deleted"
+  | "card_moved"
+  | "chat_note"
+  | "file_shared"
+  | "project_updated";
+
+export interface ProjectActivity {
+  id: string;
+  actorId: string;
+  actorName: string;
+  actorEmail: string;
+  type: ProjectActivityType;
+  target?: string;
+  detail?: string;
+  createdAt: string;
+}
+
 export interface SharedProjectDoc {
   id: string;
   ownerId: string;
@@ -294,6 +318,7 @@ export interface SharedProjectDoc {
   members: ProjectMember[];
   cards: ProjectCard[];
   chat?: ProjectChatNote[];
+  activity?: ProjectActivity[];
   updatedAt: string;
 }
 

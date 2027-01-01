@@ -19,6 +19,12 @@ import {
   pruneExpiredChat,
   type ChatAttachmentInput,
 } from "../lib/projectChat";
+import {
+  appendActivity,
+  diffCardActivities,
+  makeActivity,
+  type ActivityActor,
+} from "../lib/projectActivity";
 import { translate } from "../lib/i18n";
 import { playChime } from "../lib/notify";
 import { useSettingsStore } from "./settingsStore";
@@ -64,6 +70,14 @@ function requireSession() {
   const session = getActiveSession();
   if (!session) throw new CollabError("no_session");
   return session;
+}
+
+function actorFrom(session: NonNullable<ReturnType<typeof getActiveSession>>): ActivityActor {
+  return {
+    id: session.userId,
+    name: session.username,
+    email: session.email.toLowerCase(),
+  };
 }
 
 async function notifyNewInvites(docs: SharedProjectDoc[]): Promise<void> {
@@ -421,6 +435,9 @@ export const useCollabStore = create<CollabState>((set, get) => ({
       createdAt: nowISO(),
     };
     doc = { ...doc, members: [...doc.members, member] };
+    doc = appendActivity(doc, [
+      makeActivity(actorFrom(session), "member_invited", member.email, member.role),
+    ]);
     await getCollabProvider().saveDoc(doc);
     set({ docs: upsertDoc(get().docs, doc) });
     await ensureDocSubscription(project.id);
@@ -434,11 +451,18 @@ export const useCollabStore = create<CollabState>((set, get) => ({
   async removeMember(projectId, memberId) {
     const doc = get().docs.find((d) => d.id === projectId);
     if (!doc) return;
-    const next: SharedProjectDoc = {
+    const session = getActiveSession();
+    const target = doc.members.find((m) => m.id === memberId);
+    let next: SharedProjectDoc = {
       ...doc,
       members: doc.members.filter((m) => m.id !== memberId),
       updatedAt: nowISO(),
     };
+    if (session && target) {
+      next = appendActivity(next, [
+        makeActivity(actorFrom(session), "member_removed", target.email),
+      ]);
+    }
     await getCollabProvider().saveDoc(next);
     set({ docs: upsertDoc(get().docs, next) });
   },
@@ -446,11 +470,18 @@ export const useCollabStore = create<CollabState>((set, get) => ({
   async setMemberRole(projectId, memberId, role) {
     const doc = get().docs.find((d) => d.id === projectId);
     if (!doc) return;
-    const next: SharedProjectDoc = {
+    const session = getActiveSession();
+    const target = doc.members.find((m) => m.id === memberId);
+    let next: SharedProjectDoc = {
       ...doc,
       members: doc.members.map((m) => (m.id === memberId ? { ...m, role } : m)),
       updatedAt: nowISO(),
     };
+    if (session && target) {
+      next = appendActivity(next, [
+        makeActivity(actorFrom(session), "member_role", target.email, role),
+      ]);
+    }
     await getCollabProvider().saveDoc(next);
     set({ docs: upsertDoc(get().docs, next) });
   },
@@ -460,7 +491,7 @@ export const useCollabStore = create<CollabState>((set, get) => ({
     const doc = get().docs.find((d) => d.id === projectId);
     if (!doc) throw new CollabError("not_found");
     const email = session.email.toLowerCase();
-    const next: SharedProjectDoc = {
+    let next: SharedProjectDoc = {
       ...doc,
       members: doc.members.map((m) =>
         m.email.toLowerCase() === email && m.status === "pending"
@@ -469,6 +500,7 @@ export const useCollabStore = create<CollabState>((set, get) => ({
       ),
       updatedAt: nowISO(),
     };
+    next = appendActivity(next, [makeActivity(actorFrom(session), "member_joined")]);
     await getCollabProvider().saveDoc(next);
     set({ docs: upsertDoc(get().docs, next) });
   },
@@ -492,7 +524,7 @@ export const useCollabStore = create<CollabState>((set, get) => ({
     const doc = get().docs.find((d) => d.id === project.id);
     if (!doc) return;
     const base = await fetchFreshDoc(project.id, doc);
-    const next: SharedProjectDoc = {
+    let next: SharedProjectDoc = {
       ...base,
       name: project.name,
       description: project.description,
@@ -500,6 +532,16 @@ export const useCollabStore = create<CollabState>((set, get) => ({
       cards: cards.filter((c) => c.projectId === project.id),
       updatedAt: nowISO(),
     };
+    const session = getActiveSession();
+    const detailsChanged =
+      base.name !== project.name ||
+      base.description !== project.description ||
+      base.color !== project.color;
+    if (session && detailsChanged) {
+      next = appendActivity(next, [
+        makeActivity(actorFrom(session), "project_updated"),
+      ]);
+    }
     await getCollabProvider().saveDoc(next);
     set({ docs: upsertDoc(get().docs, next) });
   },
@@ -508,11 +550,17 @@ export const useCollabStore = create<CollabState>((set, get) => ({
     const doc = get().docs.find((d) => d.id === projectId);
     if (!doc) return;
     const base = await fetchFreshDoc(projectId, doc);
-    const next: SharedProjectDoc = {
+    const nextCards = cards.filter((c) => c.projectId === projectId);
+    let next: SharedProjectDoc = {
       ...base,
-      cards: cards.filter((c) => c.projectId === projectId),
+      cards: nextCards,
       updatedAt: nowISO(),
     };
+    const session = getActiveSession();
+    if (session) {
+      const entries = diffCardActivities(base.cards, nextCards, actorFrom(session));
+      next = appendActivity(next, entries);
+    }
     await getCollabProvider().saveDoc(next);
     set({ docs: upsertDoc(get().docs, next) });
   },
@@ -549,11 +597,23 @@ export const useCollabStore = create<CollabState>((set, get) => ({
       ...(files.length > 0 ? { attachments: files } : {}),
       createdAt: nowISO(),
     };
-    const next: SharedProjectDoc = {
+    let next: SharedProjectDoc = {
       ...base,
       chat: [...(base.chat ?? []), note],
       updatedAt: nowISO(),
     };
+    const actor = actorFrom(session);
+    const activity =
+      files.length > 0 && !content
+        ? makeActivity(
+            actor,
+            "file_shared",
+            files.length > 1
+              ? `${files[0].name} +${files.length - 1}`
+              : files[0].name,
+          )
+        : makeActivity(actor, "chat_note", content.slice(0, 80));
+    next = appendActivity(next, [activity]);
     await getCollabProvider().saveDoc(next);
     set({ docs: upsertDoc(get().docs, next) });
     scheduleChatPrune(get().docs);
