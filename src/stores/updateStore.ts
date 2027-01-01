@@ -52,7 +52,8 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
       if (!silent) set({ status: "unconfigured", error: null });
       return;
     }
-    set({ status: "checking", error: null });
+    const prevStatus = current;
+    set({ status: silent && prevStatus === "available" ? prevStatus : "checking", error: null });
     try {
       const info = await checkForUpdate();
       const now = Date.now();
@@ -93,7 +94,11 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
       const message = err instanceof Error ? err.message : String(err);
       set(
         silent
-          ? { status: "idle", error: message, lastCheckedAt: Date.now() }
+          ? {
+              status: prevStatus === "available" ? "available" : "idle",
+              error: message,
+              lastCheckedAt: Date.now(),
+            }
           : { status: "error", error: message, lastCheckedAt: Date.now() },
       );
     }
@@ -104,7 +109,6 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     if (st.status === "checking" || st.status === "downloading" || st.status === "installing") {
       return;
     }
-    if (st.status === "available" && !st.dismissed) return;
     if (st.lastCheckedAt && Date.now() - st.lastCheckedAt < minIntervalMs) return;
     await get().check(true);
   },
@@ -113,6 +117,14 @@ export const useUpdateStore = create<UpdateState>((set, get) => ({
     if (get().status !== "available") return;
     set({ status: "downloading", progress: 0, error: null });
     try {
+      // Always resolve the newest release right before downloading so users
+      // who stayed on an older build skip straight to the latest version.
+      const latest = await checkForUpdate();
+      if (!latest) {
+        set({ status: "up-to-date", version: null, notes: null });
+        return;
+      }
+      set({ version: latest.version, notes: latest.body ?? null });
       await installPendingUpdate((pct) => {
         set({ progress: pct, status: pct >= 100 ? "installing" : "downloading" });
       });

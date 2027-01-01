@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.14";
+export const APP_VERSION = "2.1.15";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,20 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.15",
+    date: "2027-01-01",
+    changes: [
+      c(
+        "fixed",
+        "Updates always install the newest release: the app re-checks GitHub right before downloading and refreshes the latest version while open, so skipping several versions only takes one update.",
+        "Las actualizaciones siempre instalan la última versión: la app vuelve a comprobar GitHub justo antes de descargar y refresca la versión más reciente mientras está abierta, así que saltarse varias versiones solo requiere una actualización.",
+        "Les mises à jour installent toujours la dernière version : l'application revérifie GitHub juste avant le téléchargement et actualise la dernière version pendant qu'elle est ouverte, donc sauter plusieurs versions ne demande qu'une seule mise à jour.",
+        "Updates installieren immer die neueste Version: Die App prüft GitHub direkt vor dem Download erneut und aktualisiert die neueste Version im laufenden Betrieb, sodass mehrere übersprungene Versionen nur ein Update erfordern.",
+        "As atualizações sempre instalam a versão mais recente: o app verifica o GitHub novamente logo antes de baixar e atualiza a versão mais recente enquanto está aberto, então pular várias versões exige apenas uma atualização.",
+      ),
+    ],
+  },
   {
     version: "2.1.14",
     date: "2027-01-01",
