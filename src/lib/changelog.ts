@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.20";
+export const APP_VERSION = "2.1.21";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,20 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.21",
+    date: "2027-01-01",
+    changes: [
+      c(
+        "improved",
+        "Recent activity now lives inside each project instead of the Projects page: press the new Activity button on any shared project card or in the board header to see only that project's updates, so changes from multiple projects never mix.",
+        "La actividad reciente ahora está dentro de cada proyecto en lugar de en la página de Proyectos: pulsa el nuevo botón Actividad en cualquier tarjeta de proyecto compartido o en la cabecera del tablero para ver solo las novedades de ese proyecto, así los cambios de varios proyectos no se mezclan.",
+        "L'activité récente est maintenant dans chaque projet au lieu de la page Projets : appuie sur le nouveau bouton Activité sur une carte de projet partagé ou dans l'en-tête du tableau pour voir uniquement les mises à jour de ce projet, sans mélanger plusieurs projets.",
+        "Die letzte Aktivität befindet sich jetzt in jedem Projekt statt auf der Projekte-Seite: Klicke bei einer geteilten Projektkarte oder in der Board-Kopfzeile auf die neue Schaltfläche Aktivität, um nur die Updates dieses Projekts zu sehen – so vermischen sich mehrere Projekte nicht.",
+        "A atividade recente agora fica dentro de cada projeto em vez da página Projetos: usa o novo botão Atividade em qualquer cartão de projeto partilhado ou no cabeçalho do quadro para ver apenas as novidades desse projeto, sem misturar alterações de vários projetos.",
+      ),
+    ],
+  },
   {
     version: "2.1.20",
     date: "2027-01-01",

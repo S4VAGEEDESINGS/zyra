@@ -18,20 +18,16 @@ import {
   ChevronDown,
   MessageSquare,
   Activity,
-  Paperclip,
 } from "lucide-react";
 import type {
   Note,
   Project,
-  ProjectActivity,
-  ProjectActivityType,
   ProjectCard,
   ProjectColumn,
   SharedProjectDoc,
 } from "../types";
 import { useT } from "../lib/i18n";
-import { formatTimeAgo, nowISO } from "../lib/date";
-import { useSettingsStore } from "../stores/settingsStore";
+import { nowISO } from "../lib/date";
 import {
   useProjectStore,
   createProject,
@@ -54,6 +50,7 @@ import { useUiStore } from "../stores/uiStore";
 import { ProjectBoard, type CardDraft } from "../components/project/ProjectBoard";
 import { ShareModal } from "../components/project/ShareModal";
 import { ProjectChatModal } from "../components/project/ProjectChatModal";
+import { ProjectActivityModal } from "../components/project/ProjectActivityModal";
 import {
   Button,
   ColorPicker,
@@ -82,33 +79,6 @@ function draftFromNote(note: Note, untitled: string): CardDraft {
   };
 }
 
-function iconForActivity(type: ProjectActivityType): { Icon: typeof Users; color: string } {
-  switch (type) {
-    case "member_invited":
-      return { Icon: UserPlus, color: "#38bdf8" };
-    case "member_joined":
-      return { Icon: Users, color: "#34d399" };
-    case "member_removed":
-      return { Icon: X, color: "#f87171" };
-    case "member_role":
-      return { Icon: Crown, color: "#fbbf24" };
-    case "card_added":
-      return { Icon: StickyNote, color: "#a78bfa" };
-    case "card_updated":
-      return { Icon: Pencil, color: "#60a5fa" };
-    case "card_deleted":
-      return { Icon: Trash2, color: "#f87171" };
-    case "card_moved":
-      return { Icon: ArrowRight, color: "#22d3ee" };
-    case "chat_note":
-      return { Icon: MessageSquare, color: "#fbbf24" };
-    case "file_shared":
-      return { Icon: Paperclip, color: "#f472b6" };
-    default:
-      return { Icon: FolderKanban, color: "#a78bfa" };
-  }
-}
-
 function memberRole(
   doc: SharedProjectDoc,
   userId: string | undefined,
@@ -124,7 +94,6 @@ function memberRole(
 
 export function ProjectsView() {
   const t = useT();
-  const lang = useSettingsStore((s) => s.settings.language);
   const session = useAuthStore((s) => s.session);
   const projects = useProjectStore((s) => s.items);
   const localCards = useProjectCardStore((s) => s.items);
@@ -136,7 +105,7 @@ export function ProjectsView() {
   const [editing, setEditing] = useState<Project | null>(null);
   const [deleting, setDeleting] = useState<Project | null>(null);
   const [chatProjectId, setChatProjectId] = useState<string | null>(null);
-  const [feedExpanded, setFeedExpanded] = useState(false);
+  const [activityProjectId, setActivityProjectId] = useState<string | null>(null);
 
   useEffect(() => {
     void useCollabStore.getState().load();
@@ -190,27 +159,6 @@ export function ProjectsView() {
     [docs, session],
   );
 
-  const feedDocs = useMemo(
-    () =>
-      docs.filter(
-        (d) =>
-          !!session &&
-          (d.ownerId === session.userId ||
-            d.members.some(
-              (m) => m.email.toLowerCase() === email && m.status === "accepted",
-            )),
-      ),
-    [docs, session, email],
-  );
-
-  const feed = useMemo(
-    () =>
-      feedDocs
-        .flatMap((doc) => (doc.activity ?? []).map((a) => ({ a, doc })))
-        .sort((x, y) => y.a.createdAt.localeCompare(x.a.createdAt)),
-    [feedDocs],
-  );
-
   const activeOwn = projects.find((p) => p.id === activeId) ?? null;
   const activeDoc = activeId ? docs.find((d) => d.id === activeId) ?? null : null;
 
@@ -261,11 +209,17 @@ export function ProjectsView() {
           doc={activeDoc}
           onBack={() => setActiveId(null)}
           onOpenChat={() => setChatProjectId(activeId)}
+          onOpenActivity={() => setActivityProjectId(activeId)}
         />
         <ProjectChatModal
           open={chatProjectId !== null}
           projectId={chatProjectId}
           onClose={() => setChatProjectId(null)}
+        />
+        <ProjectActivityModal
+          open={activityProjectId !== null}
+          projectId={activityProjectId}
+          onClose={() => setActivityProjectId(null)}
         />
       </>
     );
@@ -276,63 +230,6 @@ export function ProjectsView() {
     if (doc) return doc.cards.length;
     return localCards.filter((c) => c.projectId === projectId).length;
   };
-
-  const describeActivity = (a: ProjectActivity, projectName: string): string => {
-    const actor = a.actorName.trim() || a.actorEmail.split("@")[0] || t("projects.you");
-    const target = a.target ?? "";
-    switch (a.type) {
-      case "member_invited":
-        return t("projects.actInvited", { name: actor, target, project: projectName });
-      case "member_joined":
-        return t("projects.actJoined", { name: actor, project: projectName });
-      case "member_removed":
-        return t("projects.actRemoved", { name: actor, target, project: projectName });
-      case "member_role": {
-        const detail =
-          a.detail === "editor"
-            ? t("projects.roleEditor")
-            : a.detail === "viewer"
-              ? t("projects.roleViewer")
-              : a.detail === "owner"
-                ? t("projects.owner")
-                : (a.detail ?? "");
-        return t("projects.actRole", { name: actor, target, detail, project: projectName });
-      }
-      case "card_added":
-        return t("projects.actCardAdded", { name: actor, target, project: projectName });
-      case "card_updated":
-        return t("projects.actCardUpdated", { name: actor, target, project: projectName });
-      case "card_deleted":
-        return t("projects.actCardDeleted", { name: actor, target, project: projectName });
-      case "card_moved": {
-        const detail =
-          a.detail === "ideas"
-            ? t("projects.boardIdeas")
-            : a.detail === "todo"
-              ? t("projects.boardTodo")
-              : a.detail === "doing"
-                ? t("projects.boardDoing")
-                : a.detail === "done"
-                  ? t("projects.boardDone")
-                  : (a.detail ?? "");
-        return t("projects.actCardMoved", { name: actor, target, detail, project: projectName });
-      }
-      case "chat_note": {
-        const trimmed = target.length > 70 ? `${target.slice(0, 70)}…` : target;
-        return t("projects.actChatNote", {
-          name: actor,
-          project: projectName,
-          target: trimmed ? `: “${trimmed}”` : "",
-        });
-      }
-      case "file_shared":
-        return t("projects.actFileShared", { name: actor, target, project: projectName });
-      default:
-        return t("projects.actProjectUpdated", { name: actor, project: projectName });
-    }
-  };
-
-  const feedPreview = feedExpanded ? feed.slice(0, 40) : feed.slice(0, 5);
 
   return (
     <div className="animate-fade-in">
@@ -347,88 +244,7 @@ export function ProjectsView() {
         }
       />
 
-      {feedDocs.length > 0 && (
-        <div className="card mb-6 overflow-hidden">
-          <div className="flex flex-wrap items-center gap-3 border-b border-white/[0.07] bg-gradient-to-r from-accent/[0.09] via-transparent to-transparent px-4 py-3.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
-              <Activity size={17} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-sm font-semibold tracking-tight">
-                {t("projects.activityTitle")}
-              </h2>
-              <p className="mt-0.5 truncate text-[11px] text-muted">
-                {t("projects.activitySubtitle")}
-              </p>
-            </div>
-            {feed.length > 0 && (
-              <span className="rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-muted">
-                {feed.length}
-              </span>
-            )}
-          </div>
-          {feed.length === 0 ? (
-            <p className="px-4 py-5 text-xs text-muted">{t("projects.activityEmpty")}</p>
-          ) : (
-            <div>
-              <div className="divide-y divide-white/[0.05]">
-                {feedPreview.map(({ a, doc }) => {
-                  const { Icon, color } = iconForActivity(a.type);
-                  return (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveId(doc.id);
-                        if (a.type === "chat_note" || a.type === "file_shared") {
-                          setChatProjectId(doc.id);
-                        }
-                      }}
-                      className="group flex w-full items-center gap-3 px-4 py-2.5 text-left transition hover:bg-white/[0.04]"
-                    >
-                      <span
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-                        style={{ backgroundColor: `${color}1f`, color }}
-                      >
-                        <Icon size={14} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="line-clamp-2 block text-xs leading-snug text-content/90">
-                          {describeActivity(a, doc.name)}
-                        </span>
-                        <span className="mt-1 flex items-center gap-1.5 text-[10px] text-muted/75">
-                          <span
-                            className="h-1.5 w-1.5 rounded-full"
-                            style={{ backgroundColor: doc.color }}
-                          />
-                          <span className="truncate">{doc.name}</span>
-                          <span>·</span>
-                          <span className="shrink-0">{formatTimeAgo(a.createdAt, lang)}</span>
-                        </span>
-                      </span>
-                      <ArrowRight
-                        size={13}
-                        className="shrink-0 text-muted/40 transition group-hover:text-accent"
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-              {feed.length > 5 && (
-                <button
-                  type="button"
-                  onClick={() => setFeedExpanded((v) => !v)}
-                  className="w-full border-t border-white/[0.05] px-4 py-2 text-center text-[11px] font-medium text-accent transition hover:bg-white/[0.03]"
-                >
-                  {feedExpanded
-                    ? t("projects.activityShowLess")
-                    : t("projects.activityShowAll", { count: feed.length })}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+
 
       {pendingInvites.length > 0 && (
         <div className="mb-6 space-y-2">
@@ -599,6 +415,25 @@ export function ProjectsView() {
                           {doc && (
                             <button
                               type="button"
+                              title={t("projects.activityTitle")}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActivityProjectId(project.id);
+                              }}
+                              className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted transition hover:border-sky-300/40 hover:bg-sky-300/10 hover:text-sky-200"
+                            >
+                              <Activity size={11} />
+                              {t("projects.activityButton")}
+                              {(doc.activity?.length ?? 0) > 0 && (
+                                <span className="rounded-full bg-sky-300/20 px-1.5 text-[10px] font-semibold text-sky-200">
+                                  {doc.activity?.length}
+                                </span>
+                              )}
+                            </button>
+                          )}
+                          {doc && (
+                            <button
+                              type="button"
                               title={t("projects.chat")}
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -685,6 +520,23 @@ export function ProjectsView() {
                         <span className="flex items-center gap-2">
                           <button
                             type="button"
+                            title={t("projects.activityTitle")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setActivityProjectId(doc.id);
+                            }}
+                            className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted transition hover:border-sky-300/40 hover:bg-sky-300/10 hover:text-sky-200"
+                          >
+                            <Activity size={11} />
+                            {t("projects.activityButton")}
+                            {(doc.activity?.length ?? 0) > 0 && (
+                              <span className="rounded-full bg-sky-300/20 px-1.5 text-[10px] font-semibold text-sky-200">
+                                {doc.activity?.length}
+                              </span>
+                            )}
+                          </button>
+                          <button
+                            type="button"
                             title={t("projects.chat")}
                             onClick={(e) => {
                               e.stopPropagation();
@@ -740,6 +592,11 @@ export function ProjectsView() {
         projectId={chatProjectId}
         onClose={() => setChatProjectId(null)}
       />
+      <ProjectActivityModal
+        open={activityProjectId !== null}
+        projectId={activityProjectId}
+        onClose={() => setActivityProjectId(null)}
+      />
     </div>
   );
 }
@@ -751,11 +608,13 @@ function ProjectWorkspace({
   doc,
   onBack,
   onOpenChat,
+  onOpenActivity,
 }: {
   project: Project | null;
   doc: SharedProjectDoc | null;
   onBack: () => void;
   onOpenChat: () => void;
+  onOpenActivity: () => void;
 }) {
   const t = useT();
   const session = useAuthStore((s) => s.session);
@@ -1135,6 +994,21 @@ function ProjectWorkspace({
               )}
             </span>
           </div>
+        )}
+
+        {doc && (
+          <Button
+            variant="outline"
+            icon={<Activity size={15} />}
+            onClick={onOpenActivity}
+          >
+            {t("projects.activityButton")}
+            {(doc.activity?.length ?? 0) > 0 && (
+              <span className="rounded-full bg-sky-300/20 px-1.5 text-[10px] font-semibold text-sky-200">
+                {doc.activity?.length}
+              </span>
+            )}
+          </Button>
         )}
 
         {doc && (
