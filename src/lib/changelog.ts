@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.21";
+export const APP_VERSION = "2.1.22";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,20 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.22",
+    date: "2027-01-01",
+    changes: [
+      c(
+        "improved",
+        "Calendar completely redesigned: new hero header with the period title, stats and navigation, a cleaner month grid with colour-coded event chips, a polished week/day timeline with modern event blocks and reminders strip, quick empty states with an add-event button, and rebuilt Agenda and Upcoming cards.",
+        "Calendario rediseñado por completo: nueva cabecera con el período, estadísticas y navegación, cuadrícula mensual más limpia con eventos de colores, línea temporal semanal/diaria más pulida con bloques de eventos modernos y franja de recordatorios, estados vacíos con botón para crear evento y tarjetas de Agenda y Próximos renovadas.",
+        "Calendrier entièrement repensé : nouvel en-tête avec la période, les statistiques et la navigation, grille mensuelle plus propre avec événements colorés, chronologie semaine/jour modernisée avec blocs d'événements et bande de rappels, états vides avec bouton de création d'événement et cartes Agenda et À venir retravaillées.",
+        "Kalender komplett neu gestaltet: neuer Hero-Kopf mit Zeitraum, Statistiken und Navigation, aufgeräumtes Monatsraster mit farbigen Ereignis-Chips, moderne Wochen-/Tages-Zeitleiste mit Ereignisblöcken und Erinnerungsleiste, aufgeräumte Leerzustände mit Termin-Schaltfläche sowie neu gestaltete Agenda- und Demnächst-Karten.",
+        "Calendário totalmente redesenhado: novo cabeçalho com o período, estatísticas e navegação, grelha mensal mais limpa com eventos coloridos, linha temporal semana/dia modernizada com blocos de eventos e faixa de lembretes, estados vazios com botão para criar evento e cartões de Agenda e Próximos renovados.",
+      ),
+    ],
+  },
   {
     version: "2.1.21",
     date: "2027-01-01",
