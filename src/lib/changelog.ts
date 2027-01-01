@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.22";
+export const APP_VERSION = "2.1.23";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,20 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.23",
+    date: "2027-01-01",
+    changes: [
+      c(
+        "improved",
+        "Calendar now fits the window without scrolling: compact top bar, month grid rows adapt to the available height, the week/day timeline shows the whole day at a glance and Agenda and Upcoming moved to a right sidebar so everything is visible at once.",
+        "El calendario ahora cabe en la ventana sin hacer scroll: barra superior compacta, las filas del mes se adaptan a la altura disponible, la línea temporal semanal/diaria muestra todo el día de un vistazo y Agenda y Próximos pasan a una barra lateral derecha para verlo todo a la vez.",
+        "Le calendrier tient désormais dans la fenêtre sans défilement : barre supérieure compacte, lignes du mois adaptées à la hauteur disponible, la chronologie semaine/jour affiche toute la journée d'un coup d'œil et Agenda et À venir passent dans une barre latérale à droite pour tout voir en même temps.",
+        "Der Kalender passt jetzt ohne Scrollen ins Fenster: kompakte obere Leiste, Monatszeilen passen sich der verfügbaren Höhe an, die Wochen-/Tages-Zeitleiste zeigt den ganzen Tag auf einen Blick und Agenda sowie Demnächst wandern in eine rechte Seitenleiste, sodass alles gleichzeitig sichtbar ist.",
+        "O calendário agora cabe na janela sem fazer scroll: barra superior compacta, as linhas do mês adaptam-se à altura disponível, a linha temporal semana/dia mostra o dia inteiro de uma vez e Agenda e Próximos passam para uma barra lateral à direita para ver tudo ao mesmo tempo.",
+      ),
+    ],
+  },
   {
     version: "2.1.22",
     date: "2027-01-01",
