@@ -15,7 +15,7 @@ import type { ProjectChatNote } from "../../types";
 import { useT, type TKey } from "../../lib/i18n";
 import { formatTimeAgo, intlLocale } from "../../lib/date";
 import { newId } from "../../lib/ids";
-import { downloadDataUrl } from "../../lib/download";
+import { saveFileDataUrl } from "../../lib/download";
 import {
   MAX_CHAT_FILE_BYTES,
   MAX_CHAT_FILES_PER_NOTE,
@@ -227,6 +227,15 @@ export function ProjectChatModal({
     }
   };
 
+  const handleDownload = async (dataUrl: string, name: string) => {
+    try {
+      const savedPath = await saveFileDataUrl(dataUrl, name);
+      if (savedPath) toast(t("projects.chatSaved", { path: savedPath }), "success");
+    } catch {
+      toast(t("projects.chatDownloadError"), "error");
+    }
+  };
+
   const participants = doc
     ? [
         { key: "owner", label: doc.ownerName || doc.ownerEmail, email: doc.ownerEmail },
@@ -343,7 +352,7 @@ export function ProjectChatModal({
                             <button
                               key={att.id}
                               type="button"
-                              onClick={() => downloadDataUrl(att.dataUrl, att.name)}
+                              onClick={() => void handleDownload(att.dataUrl, att.name)}
                               title={`${t("projects.chatDownload")} · ${att.name} · ${expiryText}`}
                               className="group/att relative block w-full cursor-pointer overflow-hidden rounded-md border border-black/10 bg-black/5 text-left"
                             >
@@ -367,7 +376,7 @@ export function ProjectChatModal({
                             <button
                               key={att.id}
                               type="button"
-                              onClick={() => downloadDataUrl(att.dataUrl, att.name)}
+                              onClick={() => void handleDownload(att.dataUrl, att.name)}
                               title={`${t("projects.chatDownload")} · ${att.name} · ${expiryText}`}
                               className="flex w-full cursor-pointer items-center gap-1.5 rounded-md border border-black/10 bg-black/[0.06] px-2 py-1.5 text-left transition hover:bg-black/10"
                             >

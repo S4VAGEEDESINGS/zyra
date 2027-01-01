@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.18";
+export const APP_VERSION = "2.1.19";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,20 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.19",
+    date: "2027-01-01",
+    changes: [
+      c(
+        "fixed",
+        "Downloading files in the project chat now saves them natively in the app to your Downloads folder (with automatic name deduplication and a confirmation message showing the path), so it works in the desktop app for every member.",
+        "La descarga de archivos del chat del proyecto ahora los guarda de forma nativa en la app dentro de tu carpeta Descargas (con nombre duplicado evitado automáticamente y un aviso con la ruta), así funciona en la app de escritorio para cualquier miembro.",
+        "Le téléchargement des fichiers du chat de projet les enregistre désormais nativement dans l'application, dans ton dossier Téléchargements (avec renommage automatique en cas de doublon et un message indiquant le chemin), ce qui fonctionne dans l'app de bureau pour chaque membre.",
+        "Das Herunterladen von Dateien im Projekt-Chat speichert sie jetzt nativ in der App im Ordner „Downloads“ (mit automatischer Namensanpassung und einer Bestätigung mit Pfad), sodass es in der Desktop-App für jedes Mitglied funktioniert.",
+        "O download de ficheiros no chat do projeto agora guarda-os nativamente na app, na tua pasta Transferências (com renomeação automática em caso de duplicado e um aviso com o caminho), por isso funciona na app de ambiente de trabalho para qualquer membro.",
+      ),
+    ],
+  },
   {
     version: "2.1.18",
     date: "2027-01-01",

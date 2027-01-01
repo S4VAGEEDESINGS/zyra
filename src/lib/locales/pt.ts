@@ -878,6 +878,8 @@ const pt: Record<string, string> = {
   "projects.chatExpire30d": "Após 30 dias",
   "projects.chatExpiresIn": "Expira em {time}",
   "projects.chatDownload": "Transferir",
+  "projects.chatSaved": "Guardado em {path}",
+  "projects.chatDownloadError": "Não foi possível guardar o ficheiro",
   "settings.testSound": "Testar som",
   "settings.testNotification": "Testar notificação",
   "settings.testSoundHint": "Os sons estão desativados. Ativa Sons para ouvir as notificações.",

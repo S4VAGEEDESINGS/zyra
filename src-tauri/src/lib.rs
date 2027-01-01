@@ -1,3 +1,4 @@
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager};
@@ -29,6 +30,62 @@ fn migrations() -> Vec<Migration> {
               );",
         kind: MigrationKind::Up,
     }]
+}
+
+#[tauri::command]
+fn save_to_downloads(
+    app: tauri::AppHandle,
+    filename: String,
+    data_base64: String,
+) -> Result<String, String> {
+    let bytes = STANDARD
+        .decode(data_base64.as_bytes())
+        .map_err(|e| e.to_string())?;
+    let dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().document_dir())
+        .or_else(|_| app.path().home_dir())
+        .map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let cleaned: String = filename
+        .chars()
+        .map(|c| {
+            if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || (c as u32) < 32 {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let safe = cleaned.trim().trim_end_matches(['.', ' ']).to_string();
+    let safe = if safe.is_empty() {
+        "archivo".to_string()
+    } else {
+        safe
+    };
+    let mut target = dir.join(&safe);
+    if target.exists() {
+        let path = std::path::Path::new(&safe);
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("archivo");
+        let ext = path.extension().and_then(|s| s.to_str());
+        for i in 1..10000 {
+            let name = match ext {
+                Some(e) => format!("{stem} ({i}).{e}"),
+                None => format!("{stem} ({i})"),
+            };
+            let candidate = dir.join(name);
+            if !candidate.exists() {
+                target = candidate;
+                break;
+            }
+        }
+    }
+    std::fs::write(&target, bytes).map_err(|e| e.to_string())?;
+    Ok(target.to_string_lossy().to_string())
 }
 
 #[tauri::command]
@@ -123,7 +180,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![read_legacy_data])
+        .invoke_handler(tauri::generate_handler![read_legacy_data, save_to_downloads])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
