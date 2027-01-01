@@ -40,6 +40,7 @@
       "icons/icon.ico"
     ],
     "publisher": "Zyra",
+    "copyright": "Copyright © 2027 Zyra",
     "shortDescription": "ZYRA - Productivity Suite",
     "longDescription": "All-in-one productivity suite: tasks, projects, notes, calendar, focus timer, goals and tools. Works offline and syncs with your account.",
     "windows": {

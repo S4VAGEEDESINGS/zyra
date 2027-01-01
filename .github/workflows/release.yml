@@ -46,3 +46,15 @@ jobs:
           releaseBody: "Instalador de ZYRA para Windows 10/11 (64-bit)."
           releaseDraft: false
           prerelease: false
+
+      - name: Publish SHA256 checksums
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $installer = Get-ChildItem "src-tauri/target/release/bundle/nsis/*-setup.exe" | Select-Object -First 1
+          if (-not $installer) { throw "Installer not found" }
+          $hash = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($installer.Name)" | Set-Content -Path "SHA256SUMS.txt" -Encoding ASCII
+          gh release upload "${{ github.ref_name }}" "SHA256SUMS.txt" --clobber
+          Write-Host "Published SHA256SUMS.txt"
