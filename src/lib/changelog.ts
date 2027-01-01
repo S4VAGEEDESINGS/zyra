@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.13";
+export const APP_VERSION = "2.1.14";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,20 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.14",
+    date: "2027-01-01",
+    changes: [
+      c(
+        "fixed",
+        "Daily goals can now only be marked or unmarked for today: past and future days are locked so nobody can backfill or cheat.",
+        "Los objetivos diarios solo se pueden marcar o desmarcar el día de hoy: los días pasados y futuros quedan bloqueados para evitar trampas.",
+        "Les objectifs quotidiens ne peuvent désormais être cochés ou décochés que pour aujourd'hui : les jours passés et futurs sont verrouillés pour éviter toute triche.",
+        "Tagesziele können jetzt nur noch für heute abgehakt oder entfernt werden: Vergangene und zukünftige Tage sind gesperrt, um Schummeln zu verhindern.",
+        "Os objetivos diários agora só podem ser marcados ou desmarcados no dia de hoje: dias passados e futuros ficam bloqueados para evitar trapaças.",
+      ),
+    ],
+  },
   {
     version: "2.1.13",
     date: "2026-12-30",

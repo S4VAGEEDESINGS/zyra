@@ -819,6 +819,7 @@ const de: Record<string, string> = {
   "goals.sectionHabits": "Tagesziele",
   "goals.schedule": "Aktive Tage",
   "goals.scheduleHint": "Nur aktive Tage können abgehakt werden.",
+  "goals.onlyToday": "Nur heute kann abgehakt werden.",
   "goals.editHabit": "Gewohnheit bearbeiten",
   "goals.restDay": "Ruhetag",
   "goals.statActive": "Aktive Ziele",

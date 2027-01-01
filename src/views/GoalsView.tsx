@@ -24,6 +24,7 @@ import { newId } from "../lib/ids";
 import {
   ALL_HABIT_DAYS,
   HABIT_COLORS,
+  canToggleHabit,
   createHabit,
   habitDays,
   isHabitScheduled,
@@ -793,7 +794,7 @@ function HabitsPanel() {
           </div>
           <div className="flex items-center gap-2">
             <span className="hidden items-center gap-1 text-[11px] text-muted sm:flex">
-              <Clock size={12} /> {t("goals.scheduleHint")}
+              <Clock size={12} /> {t("goals.onlyToday")}
             </span>
             <Button icon={<Plus size={15} />} onClick={openNewHabit}>
               {t("goals.newHabit")}
@@ -900,6 +901,7 @@ function HabitsPanel() {
                         const isTodayCol = iso === today;
                         const scheduledDay = isHabitScheduled(habit, d);
                         const doneDay = isDone(habit.id, iso);
+                        const canMark = canToggleHabit(habit, iso, today);
                         const isFuture = iso > today;
                         return (
                           <td
@@ -915,17 +917,32 @@ function HabitsPanel() {
                               >
                                 <span className="h-1.5 w-1.5 rounded-full bg-white/[0.1]" />
                               </span>
+                            ) : !canMark ? (
+                              <span
+                                title={t("goals.onlyToday")}
+                                className={`mx-auto flex h-8 w-8 cursor-not-allowed items-center justify-center rounded-full border ${
+                                  doneDay
+                                    ? "border-transparent accent-fg opacity-60"
+                                    : "border-white/[0.1] opacity-40"
+                                } ${isFuture ? "border-dashed" : ""}`}
+                                style={
+                                  doneDay
+                                    ? { backgroundColor: habit.color }
+                                    : undefined
+                                }
+                              >
+                                {doneDay && <Check size={15} />}
+                              </span>
                             ) : (
                               <button
                                 type="button"
-                                disabled={isFuture}
-                                title={isFuture ? undefined : t("goals.scheduleHint")}
+                                title={t("goals.scheduleHint")}
                                 onClick={() => void toggleHabitCompletion(habit.id, iso)}
                                 className={`mx-auto flex h-8 w-8 items-center justify-center rounded-full border transition ${
                                   doneDay
                                     ? "border-transparent accent-fg"
                                     : "border-white/[0.14] text-transparent hover:border-accent/60 hover:bg-accent/5"
-                                } ${isFuture ? "cursor-not-allowed opacity-25" : ""}`}
+                                }`}
                                 style={
                                   doneDay
                                     ? {

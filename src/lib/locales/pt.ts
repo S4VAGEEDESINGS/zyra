@@ -819,6 +819,7 @@ const pt: Record<string, string> = {
   "goals.sectionHabits": "Objetivos diários",
   "goals.schedule": "Dias ativos",
   "goals.scheduleHint": "Só os dias ativos podem ser marcados.",
+  "goals.onlyToday": "Só o dia de hoje pode ser marcado.",
   "goals.editHabit": "Editar hábito",
   "goals.restDay": "Dia de descanso",
   "goals.statActive": "Metas ativas",

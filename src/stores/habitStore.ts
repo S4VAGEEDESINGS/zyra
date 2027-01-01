@@ -57,11 +57,18 @@ export async function updateHabit(
   await useHabitStore.getState().update(id, next);
 }
 
+export function canToggleHabit(
+  habit: Pick<DailyHabit, "days">,
+  date: string,
+  today: string = todayISO(),
+): boolean {
+  return date === today && isHabitScheduled(habit, date);
+}
+
 export async function toggleHabitCompletion(habitId: string, date: string): Promise<void> {
   const habit = useHabitStore.getState().items.find((h) => h.id === habitId);
   if (!habit) return;
-  if (!isHabitScheduled(habit, date)) return;
-  if (date > todayISO()) return;
+  if (!canToggleHabit(habit, date)) return;
   const store = useHabitCompletionStore.getState();
   const existing = store.items.find((c) => c.habitId === habitId && c.date === date);
   if (existing) {

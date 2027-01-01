@@ -819,6 +819,7 @@ const fr: Record<string, string> = {
   "goals.sectionHabits": "Objectifs quotidiens",
   "goals.schedule": "Jours actifs",
   "goals.scheduleHint": "Seuls les jours actifs peuvent être cochés.",
+  "goals.onlyToday": "Seul aujourd'hui peut être coché.",
   "goals.editHabit": "Modifier l'habitude",
   "goals.restDay": "Jour de repos",
   "goals.statActive": "Objectifs actifs",
