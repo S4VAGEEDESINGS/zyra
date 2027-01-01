@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.17";
+export const APP_VERSION = "2.1.18";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,20 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.18",
+    date: "2027-01-01",
+    changes: [
+      c(
+        "fixed",
+        "Downloading files from the project chat now works properly: image previews and file chips save the file to your device with its original name instead of trying to open a blocked popup.",
+        "La descarga de archivos del chat del proyecto ya funciona correctamente: las miniaturas y los archivos se guardan en tu dispositivo con su nombre original en lugar de intentar abrir una ventana emergente bloqueada.",
+        "Le téléchargement des fichiers du chat de projet fonctionne désormais : les aperçus d'images et les fichiers sont enregistrés sur ton appareil avec leur nom d'origine au lieu d'ouvrir une fenêtre bloquée.",
+        "Das Herunterladen von Dateien aus dem Projekt-Chat funktioniert jetzt: Bildvorschauen und Dateien werden mit ihrem Originalnamen auf deinem Gerät gespeichert, statt ein blockiertes Popup zu öffnen.",
+        "O download de ficheiros do chat do projeto já funciona corretamente: as miniaturas e os ficheiros são guardados no teu dispositivo com o nome original em vez de tentar abrir uma janela bloqueada.",
+      ),
+    ],
+  },
   {
     version: "2.1.17",
     date: "2027-01-01",

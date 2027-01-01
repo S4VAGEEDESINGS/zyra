@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Clock,
+  Download,
   FileText,
   MessageSquare,
   Paperclip,
@@ -14,6 +15,7 @@ import type { ProjectChatNote } from "../../types";
 import { useT, type TKey } from "../../lib/i18n";
 import { formatTimeAgo, intlLocale } from "../../lib/date";
 import { newId } from "../../lib/ids";
+import { downloadDataUrl } from "../../lib/download";
 import {
   MAX_CHAT_FILE_BYTES,
   MAX_CHAT_FILES_PER_NOTE,
@@ -338,20 +340,21 @@ export function ProjectChatModal({
                               })
                             : t("projects.chatExpireForever");
                           return isImage ? (
-                            <a
+                            <button
                               key={att.id}
-                              href={att.dataUrl}
-                              download={att.name}
-                              target="_blank"
-                              rel="noreferrer"
-                              title={`${att.name} · ${expiryText}`}
-                              className="group/att relative block overflow-hidden rounded-md border border-black/10 bg-black/5"
+                              type="button"
+                              onClick={() => downloadDataUrl(att.dataUrl, att.name)}
+                              title={`${t("projects.chatDownload")} · ${att.name} · ${expiryText}`}
+                              className="group/att relative block w-full cursor-pointer overflow-hidden rounded-md border border-black/10 bg-black/5 text-left"
                             >
                               <img
                                 src={att.dataUrl}
                                 alt={att.name}
                                 className="h-20 w-full object-cover transition group-hover/att:scale-[1.03]"
                               />
+                              <span className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded bg-black/55 text-white opacity-0 transition group-hover/att:opacity-100">
+                                <Download size={10} />
+                              </span>
                               <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-black/55 px-1.5 py-1 text-[8px] font-medium text-white">
                                 <span className="truncate">{att.name}</span>
                                 <span className="flex shrink-0 items-center gap-0.5">
@@ -359,16 +362,14 @@ export function ProjectChatModal({
                                   {att.expiresAt ? formatRemaining(att.expiresAt, lang) : "∞"}
                                 </span>
                               </span>
-                            </a>
+                            </button>
                           ) : (
-                            <a
+                            <button
                               key={att.id}
-                              href={att.dataUrl}
-                              download={att.name}
-                              target="_blank"
-                              rel="noreferrer"
-                              title={`${att.name} · ${expiryText}`}
-                              className="flex items-center gap-1.5 rounded-md border border-black/10 bg-black/[0.06] px-2 py-1.5 transition hover:bg-black/10"
+                              type="button"
+                              onClick={() => downloadDataUrl(att.dataUrl, att.name)}
+                              title={`${t("projects.chatDownload")} · ${att.name} · ${expiryText}`}
+                              className="flex w-full cursor-pointer items-center gap-1.5 rounded-md border border-black/10 bg-black/[0.06] px-2 py-1.5 text-left transition hover:bg-black/10"
                             >
                               <FileText size={14} className="shrink-0 opacity-70" />
                               <span className="min-w-0 flex-1">
@@ -379,7 +380,8 @@ export function ProjectChatModal({
                                   {formatChatBytes(att.size)} · {expiryText}
                                 </span>
                               </span>
-                            </a>
+                              <Download size={12} className="shrink-0 opacity-60" />
+                            </button>
                           );
                         })}
                       </div>

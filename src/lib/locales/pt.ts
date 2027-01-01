@@ -877,6 +877,7 @@ const pt: Record<string, string> = {
   "projects.chatExpire7d": "Após 7 dias",
   "projects.chatExpire30d": "Após 30 dias",
   "projects.chatExpiresIn": "Expira em {time}",
+  "projects.chatDownload": "Transferir",
   "settings.testSound": "Testar som",
   "settings.testNotification": "Testar notificação",
   "settings.testSoundHint": "Os sons estão desativados. Ativa Sons para ouvir as notificações.",
