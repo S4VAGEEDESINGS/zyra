@@ -141,6 +141,107 @@ create policy "shared_update_access" on public.shared_projects
 create policy "shared_delete_owner" on public.shared_projects
   for delete using (owner_id = auth.uid());
 
+-- Server-side enforcement of member permissions (the app also validates, but
+-- this protects against modified clients talking to the API directly).
+create or replace function public.enforce_shared_project_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  uid uuid := auth.uid();
+  uemail text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  my_member jsonb;
+  old_cards jsonb := coalesce(OLD.doc -> 'cards', '[]'::jsonb);
+  new_cards jsonb := coalesce(NEW.doc -> 'cards', '[]'::jsonb);
+  old_members jsonb := coalesce(OLD.doc -> 'members', '[]'::jsonb);
+  new_members jsonb := coalesce(NEW.doc -> 'members', '[]'::jsonb);
+begin
+  if uid is null then
+    raise exception 'not authenticated' using errcode = '42501';
+  end if;
+  if OLD.id <> NEW.id or OLD.owner_id <> NEW.owner_id then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  if OLD.owner_id = uid then
+    return NEW;
+  end if;
+  if OLD.doc ->> 'ownerId' <> NEW.doc ->> 'ownerId' then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+
+  select m into my_member
+  from jsonb_array_elements(old_members) m
+  where lower(m ->> 'email') = uemail
+  limit 1;
+  if my_member is null then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+
+  if my_member ->> 'status' = 'pending' then
+    -- Only accept (own membership becomes accepted) or decline (own entry removed).
+    if new_members = old_members then
+      raise exception 'forbidden' using errcode = '42501';
+    end if;
+    if jsonb_array_length(new_members) = jsonb_array_length(old_members) - 1 then
+      if (NEW.doc - 'members' - 'activity' - 'updatedAt') is distinct from (OLD.doc - 'members' - 'activity' - 'updatedAt') then
+        raise exception 'forbidden' using errcode = '42501';
+      end if;
+      if new_members is distinct from (
+        select coalesce(jsonb_agg(m), '[]'::jsonb)
+        from jsonb_array_elements(old_members) m
+        where lower(m ->> 'email') <> uemail
+      ) then
+        raise exception 'forbidden' using errcode = '42501';
+      end if;
+      return NEW;
+    end if;
+    if (NEW.doc - 'members' - 'activity' - 'updatedAt') is distinct from (OLD.doc - 'members' - 'activity' - 'updatedAt') then
+      raise exception 'forbidden' using errcode = '42501';
+    end if;
+    if new_members is distinct from (
+      select jsonb_agg(
+        case
+          when lower(m ->> 'email') = uemail
+            then jsonb_set(jsonb_set(m, '{status}', to_jsonb('accepted'::text)), '{userId}', to_jsonb(uid::text))
+          else m
+        end
+      )
+      from jsonb_array_elements(old_members) m
+    ) then
+      raise exception 'forbidden' using errcode = '42501';
+    end if;
+    return NEW;
+  end if;
+
+  if my_member ->> 'status' <> 'accepted' then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+
+  -- Only the owner can change project details or members.
+  if (OLD.doc - 'cards' - 'chat' - 'activity' - 'updatedAt')
+     is distinct from (NEW.doc - 'cards' - 'chat' - 'activity' - 'updatedAt') then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+
+  if my_member ->> 'role' = 'viewer' then
+    if old_cards is distinct from new_cards then
+      raise exception 'forbidden' using errcode = '42501';
+    end if;
+    return NEW;
+  elsif my_member ->> 'role' = 'editor' then
+    return NEW;
+  end if;
+  raise exception 'forbidden' using errcode = '42501';
+end;
+$$;
+
+drop trigger if exists trg_enforce_shared_project_update on public.shared_projects;
+create trigger trg_enforce_shared_project_update
+  before update on public.shared_projects
+  for each row execute function public.enforce_shared_project_update();
+
 -- Nota: en Authentication → Providers, deja Email activado.
 -- Recomendado para pruebas: Authentication → Settings → desactivar "Confirm email"
 -- (o configura el SMTP gratuito de Supabase) para que el registro funcione al instante.
@@ -188,6 +289,37 @@ create policy "friendships_update_own" on public.friendships
 create policy "friendships_delete_own" on public.friendships
   for delete using (auth.uid() = requester_id or auth.uid() = addressee_id);
 
+-- Only the addressee can accept a request, and participants cannot be swapped.
+create or replace function public.enforce_friendship_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if OLD.id <> NEW.id
+     or OLD.pair_key <> NEW.pair_key
+     or OLD.requester_id <> NEW.requester_id
+     or OLD.addressee_id <> NEW.addressee_id
+     or lower(OLD.requester_email) <> lower(NEW.requester_email)
+     or lower(OLD.addressee_email) <> lower(NEW.addressee_email) then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  if OLD.status = NEW.status then
+    return NEW;
+  end if;
+  if OLD.status = 'pending' and NEW.status = 'accepted' and auth.uid() = OLD.addressee_id then
+    return NEW;
+  end if;
+  raise exception 'forbidden' using errcode = '42501';
+end;
+$$;
+
+drop trigger if exists trg_enforce_friendship_update on public.friendships;
+create trigger trg_enforce_friendship_update
+  before update on public.friendships
+  for each row execute function public.enforce_friendship_update();
+
 create table if not exists public.messages (
   id text primary key,
   pair_key text not null,
@@ -229,6 +361,37 @@ create policy "messages_update_recipient" on public.messages
   for update using (auth.uid() = recipient_id)
   with check (auth.uid() = recipient_id);
 
+-- Recipients may only mark a message as read; message content is immutable.
+create or replace function public.enforce_message_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() <> OLD.recipient_id then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  if NEW.id <> OLD.id
+     or NEW.pair_key <> OLD.pair_key
+     or NEW.sender_id <> OLD.sender_id
+     or NEW.sender_email <> OLD.sender_email
+     or NEW.sender_name <> OLD.sender_name
+     or NEW.recipient_id <> OLD.recipient_id
+     or NEW.recipient_email <> OLD.recipient_email
+     or NEW.content <> OLD.content
+     or NEW.created_at <> OLD.created_at then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  return NEW;
+end;
+$$;
+
+drop trigger if exists trg_enforce_message_update on public.messages;
+create trigger trg_enforce_message_update
+  before update on public.messages
+  for each row execute function public.enforce_message_update();
+
 create or replace function public.search_profiles(p_query text)
 returns table (id uuid, email text, username text)
 language sql
@@ -244,7 +407,6 @@ as $$
     and (
       lower(u.email) = lower(trim(p_query))
       or lower(coalesce(p.username, '')) like '%' || lower(trim(p_query)) || '%'
-      or lower(u.email) like lower(trim(p_query)) || '%'
     )
   order by (lower(u.email) = lower(trim(p_query))) desc, u.email
   limit 10;

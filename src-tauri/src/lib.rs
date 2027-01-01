@@ -1,4 +1,4 @@
-use base64::{engine::general_purpose::STANDARD, Engine as _};
+﻿use base64::{engine::general_purpose::STANDARD, Engine as _};
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager};
@@ -86,6 +86,89 @@ fn save_to_downloads(
     }
     std::fs::write(&target, bytes).map_err(|e| e.to_string())?;
     Ok(target.to_string_lossy().to_string())
+}
+
+#[cfg(windows)]
+fn dpapi_crypt(data: &[u8], protect: bool) -> Result<Vec<u8>, String> {
+    use windows_sys::Win32::Foundation::LocalFree;
+    use windows_sys::Win32::Security::Cryptography::{
+        CryptProtectData, CryptUnprotectData, CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN,
+    };
+    let input = CRYPT_INTEGER_BLOB {
+        cbData: data.len() as u32,
+        pbData: data.as_ptr() as *mut u8,
+    };
+    let mut output = CRYPT_INTEGER_BLOB {
+        cbData: 0,
+        pbData: std::ptr::null_mut(),
+    };
+    let ok = unsafe {
+        if protect {
+            CryptProtectData(
+                &input,
+                std::ptr::null(),
+                std::ptr::null(),
+                std::ptr::null(),
+                std::ptr::null(),
+                CRYPTPROTECT_UI_FORBIDDEN,
+                &mut output,
+            )
+        } else {
+            CryptUnprotectData(
+                &input,
+                std::ptr::null_mut(),
+                std::ptr::null(),
+                std::ptr::null(),
+                std::ptr::null(),
+                CRYPTPROTECT_UI_FORBIDDEN,
+                &mut output,
+            )
+        }
+    };
+    if ok == 0 {
+        return Err(std::io::Error::last_os_error().to_string());
+    }
+    let result = unsafe {
+        std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec()
+    };
+    unsafe {
+        LocalFree(output.pbData as *mut core::ffi::c_void);
+    }
+    Ok(result)
+}
+
+#[tauri::command]
+fn protect_secret(data: String) -> Result<String, String> {
+    let raw = STANDARD
+        .decode(data.as_bytes())
+        .map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    {
+        let protected = dpapi_crypt(&raw, true)?;
+        Ok(STANDARD.encode(protected))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = raw;
+        Err("DPAPI is only available on Windows".to_string())
+    }
+}
+
+#[tauri::command]
+fn unprotect_secret(data: String) -> Result<String, String> {
+    let raw = STANDARD
+        .decode(data.as_bytes())
+        .map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    {
+        let plain = dpapi_crypt(&raw, false)?;
+        Ok(STANDARD.encode(plain))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = raw;
+        Err("DPAPI is only available on Windows".to_string())
+    }
 }
 
 #[tauri::command]
@@ -180,7 +263,12 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![read_legacy_data, save_to_downloads])
+        .invoke_handler(tauri::generate_handler![
+            read_legacy_data,
+            save_to_downloads,
+            protect_secret,
+            unprotect_secret
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

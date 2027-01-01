@@ -296,7 +296,12 @@ export function ProjectChatModal({
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {notes.map((note) => {
-                const ink = stickyInk(note.color);
+                const safeColor = STICKY_PALETTE.some(
+                  (c) => c.bg.toLowerCase() === note.color.toLowerCase(),
+                )
+                  ? note.color
+                  : STICKY_PALETTE[0].bg;
+                const ink = stickyInk(safeColor);
                 const mine = note.authorEmail.toLowerCase() === selfEmail;
                 const attachments = note.attachments ?? [];
                 return (
@@ -304,7 +309,7 @@ export function ProjectChatModal({
                     key={note.id}
                     className="group relative flex min-w-0 flex-col rounded-[4px] p-3 pb-2.5 text-[12px] leading-relaxed transition-transform duration-200 hover:z-10 hover:scale-[1.02]"
                     style={{
-                      backgroundColor: note.color,
+                      backgroundColor: safeColor,
                       color: ink,
                       transform: `rotate(${noteRotation(note.id)}deg)`,
                       boxShadow:
@@ -342,7 +347,8 @@ export function ProjectChatModal({
                         {attachments.map((att) => {
                           const isImage =
                             att.type.startsWith("image/") &&
-                            att.dataUrl.startsWith("data:image/");
+                            att.dataUrl.startsWith("data:image/") &&
+                            !att.dataUrl.startsWith("data:image/svg");
                           const expiryText = att.expiresAt
                             ? t("projects.chatExpiresIn", {
                                 time: formatRemaining(att.expiresAt, lang),

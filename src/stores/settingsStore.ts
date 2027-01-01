@@ -60,6 +60,7 @@ export function defaultSettings(): Settings {
     pinEnabled: false,
     pinSalt: "",
     pinHash: "",
+    pinIterations: 0,
     cardStyle: "default",
     cardRadius: 18,
     fontId: "system",

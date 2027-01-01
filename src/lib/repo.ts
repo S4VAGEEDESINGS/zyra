@@ -1,5 +1,12 @@
 import type { StoredItem } from "../types";
 import { isTauri } from "./env";
+import {
+  decryptWithKey,
+  encryptWithKey,
+  generateDataKey,
+  importDataKey,
+  isEncryptedPayload,
+} from "./crypto";
 
 export interface OutboxEntry {
   collection: string;
@@ -51,6 +58,19 @@ export interface Repository {
   resetAll(): Promise<void>;
 }
 
+const MASTER_KEY_META = "security:masterKey";
+const LOCAL_MASTER_KEY = "zyra.local.master.v1";
+
+async function protectKey(rawBase64: string): Promise<string> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return await invoke<string>("protect_secret", { data: rawBase64 });
+}
+
+async function unprotectKey(protectedBase64: string): Promise<string> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return await invoke<string>("unprotect_secret", { data: protectedBase64 });
+}
+
 /* ------------------------------- SQLite (Tauri) ------------------------------- */
 
 type SqlDb = {
@@ -68,10 +88,13 @@ interface ItemRow {
 
 class SqliteRepository implements Repository {
   private db: SqlDb | null = null;
+  private aesKey: CryptoKey | null = null;
 
   async init(): Promise<void> {
     const mod = await import("@tauri-apps/plugin-sql");
     this.db = (await mod.default.load("sqlite:zyra.db")) as unknown as SqlDb;
+    await this.ensureKey();
+    await this.migratePlaintext();
   }
 
   private getDb(): SqlDb {
@@ -79,11 +102,77 @@ class SqliteRepository implements Repository {
     return this.db;
   }
 
-  private parseRow(row: ItemRow): StoredItem {
+  /**
+   * Every row is encrypted at rest with AES-256-GCM. The random master key is
+   * wrapped with Windows DPAPI (CryptProtectData), so another Windows user or a
+   * copied database file cannot decrypt it.
+   */
+  private async ensureKey(): Promise<CryptoKey> {
+    if (this.aesKey) return this.aesKey;
+    const db = this.getDb();
+    const rows = await db.select<{ value: string }[]>(
+      "SELECT value FROM meta WHERE key = $1",
+      [MASTER_KEY_META],
+    );
+    if (rows.length > 0 && rows[0].value) {
+      const raw = await unprotectKey(rows[0].value);
+      this.aesKey = await importDataKey(raw);
+      return this.aesKey;
+    }
+    const raw = await generateDataKey();
+    const wrapped = await protectKey(raw);
+    await db.execute(
+      `INSERT INTO meta (key, value) VALUES ($1, $2)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      [MASTER_KEY_META, wrapped],
+    );
+    this.aesKey = await importDataKey(raw);
+    return this.aesKey;
+  }
+
+  private async decryptData(raw: string): Promise<unknown> {
+    if (!isEncryptedPayload(raw)) return JSON.parse(raw);
+    const key = await this.ensureKey();
+    return JSON.parse(await decryptWithKey(raw, key));
+  }
+
+  private async encryptData(data: unknown): Promise<string> {
+    const key = await this.ensureKey();
+    return encryptWithKey(JSON.stringify(data), key);
+  }
+
+  private async migratePlaintext(): Promise<void> {
+    const db = this.getDb();
+    const key = await this.ensureKey();
+    const items = await db.select<{ collection: string; id: string; data: string }[]>(
+      "SELECT collection, id, data FROM items",
+    );
+    for (const row of items) {
+      if (isEncryptedPayload(row.data)) continue;
+      const encrypted = await encryptWithKey(row.data, key);
+      await db.execute(
+        "UPDATE items SET data = $3 WHERE collection = $1 AND id = $2",
+        [row.collection, row.id, encrypted],
+      );
+    }
+    const meta = await db.select<{ key: string; value: string }[]>(
+      "SELECT key, value FROM meta",
+    );
+    for (const row of meta) {
+      if (row.key === MASTER_KEY_META || isEncryptedPayload(row.value)) continue;
+      const encrypted = await encryptWithKey(row.value, key);
+      await db.execute("UPDATE meta SET value = $2 WHERE key = $1", [
+        row.key,
+        encrypted,
+      ]);
+    }
+  }
+
+  private async parseRow(row: ItemRow): Promise<StoredItem> {
     return {
       collection: row.collection,
       id: row.id,
-      data: JSON.parse(row.data),
+      data: await this.decryptData(row.data),
       updatedAt: Number(row.updated_at),
       deletedAt: row.deleted_at === null ? null : Number(row.deleted_at),
     };
@@ -93,7 +182,7 @@ class SqliteRepository implements Repository {
     const rows = await this.getDb().select<ItemRow[]>(
       "SELECT collection, id, data, updated_at, deleted_at FROM items",
     );
-    return rows.map((r) => this.parseRow(r));
+    return Promise.all(rows.map((r) => this.parseRow(r)));
   }
 
   async getCollection<T>(collection: string): Promise<T[]> {
@@ -101,7 +190,7 @@ class SqliteRepository implements Repository {
       "SELECT collection, id, data, updated_at, deleted_at FROM items WHERE collection = $1 AND deleted_at IS NULL",
       [collection],
     );
-    return rows.map((r) => JSON.parse(r.data) as T);
+    return Promise.all(rows.map(async (r) => (await this.decryptData(r.data)) as T));
   }
 
   async getItem(collection: string, id: string): Promise<StoredItem | null> {
@@ -120,12 +209,13 @@ class SqliteRepository implements Repository {
   ): Promise<void> {
     const db = this.getDb();
     const updatedAt = opts?.updatedAt ?? Date.now();
+    const encrypted = await this.encryptData(data);
     await db.execute(
       `INSERT INTO items (collection, id, data, updated_at, deleted_at)
        VALUES ($1, $2, $3, $4, NULL)
        ON CONFLICT(collection, id) DO UPDATE SET
          data = excluded.data, updated_at = excluded.updated_at, deleted_at = NULL`,
-      [collection, id, JSON.stringify(data), updatedAt],
+      [collection, id, encrypted, updatedAt],
     );
     if (opts?.outbox !== false) {
       await db.execute(
@@ -139,29 +229,28 @@ class SqliteRepository implements Repository {
 
   async applyRemote(items: StoredItem[]): Promise<boolean> {
     const db = this.getDb();
-    const all = await this.getAllRaw();
-    const localMap = new Map<string, StoredItem>();
-    for (const it of all) localMap.set(`${it.collection}\u0000${it.id}`, it);
+    const all = await db.select<
+      { collection: string; id: string; updated_at: number }[]
+    >("SELECT collection, id, updated_at FROM items");
+    const localMap = new Map<string, number>();
+    for (const it of all) {
+      localMap.set(`${it.collection}\u0000${it.id}`, Number(it.updated_at));
+    }
     let changed = false;
     for (const remote of items) {
       const key = `${remote.collection}\u0000${remote.id}`;
-      const local = localMap.get(key);
-      const shouldApply = !local || remote.updatedAt > local.updatedAt;
+      const localUpdatedAt = localMap.get(key);
+      const shouldApply = localUpdatedAt === undefined || remote.updatedAt > localUpdatedAt;
       if (!shouldApply) continue;
+      const encrypted = await this.encryptData(remote.data);
       await db.execute(
         `INSERT INTO items (collection, id, data, updated_at, deleted_at)
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT(collection, id) DO UPDATE SET
            data = excluded.data, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
-        [
-          remote.collection,
-          remote.id,
-          JSON.stringify(remote.data),
-          remote.updatedAt,
-          remote.deletedAt,
-        ],
+        [remote.collection, remote.id, encrypted, remote.updatedAt, remote.deletedAt],
       );
-      localMap.set(key, remote);
+      localMap.set(key, remote.updatedAt);
       changed = true;
     }
     if (changed) emit("remote");
@@ -173,18 +262,13 @@ class SqliteRepository implements Repository {
     await db.execute("DELETE FROM outbox");
     await db.execute("DELETE FROM items");
     for (const remote of items) {
+      const encrypted = await this.encryptData(remote.data);
       await db.execute(
         `INSERT INTO items (collection, id, data, updated_at, deleted_at)
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT(collection, id) DO UPDATE SET
            data = excluded.data, updated_at = excluded.updated_at, deleted_at = excluded.deleted_at`,
-        [
-          remote.collection,
-          remote.id,
-          JSON.stringify(remote.data),
-          remote.updatedAt,
-          remote.deletedAt,
-        ],
+        [remote.collection, remote.id, encrypted, remote.updatedAt, remote.deletedAt],
       );
     }
     emit("remote");
@@ -231,14 +315,23 @@ class SqliteRepository implements Repository {
       "SELECT value FROM meta WHERE key = $1",
       [key],
     );
-    return rows.length ? rows[0].value : null;
+    if (rows.length === 0) return null;
+    const raw = rows[0].value;
+    if (raw === "") return "";
+    if (!isEncryptedPayload(raw)) return raw;
+    const keyObj = await this.ensureKey();
+    return decryptWithKey(raw, keyObj);
   }
 
   async setMeta(key: string, value: string): Promise<void> {
+    const stored =
+      value === ""
+        ? ""
+        : await encryptWithKey(value, await this.ensureKey());
     await this.getDb().execute(
       `INSERT INTO meta (key, value) VALUES ($1, $2)
        ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
-      [key, value],
+      [key, stored],
     );
   }
 
@@ -254,6 +347,7 @@ class SqliteRepository implements Repository {
     await db.execute("DELETE FROM outbox");
     await db.execute("DELETE FROM items");
     await db.execute("DELETE FROM meta");
+    this.aesKey = null;
     emit("cleared");
   }
 }
@@ -267,6 +361,7 @@ interface LocalState {
 
 export class LocalRepository implements Repository {
   private state: LocalState = { items: {}, meta: {} };
+  private aesKey: CryptoKey | null = null;
   private readonly key = "zyra.local.db.v1";
 
   constructor(private readonly storage?: Pick<Storage, "getItem" | "setItem">) {}
@@ -280,18 +375,80 @@ export class LocalRepository implements Repository {
     }
   }
 
-  async init(): Promise<void> {
+  private async ensureKey(): Promise<CryptoKey> {
+    if (this.aesKey) return this.aesKey;
     const storage = this.getStorage();
-    if (!storage) return;
-    const raw = storage.getItem(this.key);
-    if (raw) {
+    let raw: string | null = null;
+    try {
+      raw = storage?.getItem(LOCAL_MASTER_KEY) ?? null;
+    } catch {
+      raw = null;
+    }
+    if (!raw) {
+      raw = await generateDataKey();
       try {
-        const parsed = JSON.parse(raw) as LocalState;
-        this.state = { items: parsed.items ?? {}, meta: parsed.meta ?? {} };
+        storage?.setItem(LOCAL_MASTER_KEY, raw);
       } catch {
-        this.state = { items: {}, meta: {} };
+        /* memory-only key if storage is unavailable */
       }
     }
+    this.aesKey = await importDataKey(raw);
+    return this.aesKey;
+  }
+
+  private async encryptValue(value: unknown): Promise<string> {
+    const key = await this.ensureKey();
+    return encryptWithKey(JSON.stringify(value), key);
+  }
+
+  private async decryptValue(raw: unknown): Promise<unknown> {
+    if (typeof raw !== "string") return raw;
+    if (!isEncryptedPayload(raw)) {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return raw;
+      }
+    }
+    const key = await this.ensureKey();
+    return JSON.parse(await decryptWithKey(raw, key));
+  }
+
+  async init(): Promise<void> {
+    const storage = this.getStorage();
+    if (storage) {
+      const raw = storage.getItem(this.key);
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw) as LocalState;
+          this.state = { items: parsed.items ?? {}, meta: parsed.meta ?? {} };
+        } catch {
+          this.state = { items: {}, meta: {} };
+        }
+      }
+    }
+    await this.ensureKey();
+    await this.migratePlaintext();
+  }
+
+  private async migratePlaintext(): Promise<void> {
+    const key = await this.ensureKey();
+    let changed = false;
+    for (const item of Object.values(this.state.items)) {
+      const data = item.data as unknown;
+      if (typeof data === "string" && isEncryptedPayload(data)) continue;
+      item.data = await encryptWithKey(
+        typeof data === "string" ? data : JSON.stringify(data),
+        key,
+      );
+      changed = true;
+    }
+    for (const [k, value] of Object.entries(this.state.meta)) {
+      if (k === "__outbox" || isEncryptedPayload(value)) continue;
+      this.state.meta[k] = await encryptWithKey(value, key);
+      changed = true;
+    }
+    if (changed) this.persist();
   }
 
   private persist() {
@@ -304,17 +461,25 @@ export class LocalRepository implements Repository {
   }
 
   async getAllRaw(): Promise<StoredItem[]> {
-    return Object.values(this.state.items);
+    return Promise.all(
+      Object.values(this.state.items).map(async (item) => ({
+        ...item,
+        data: await this.decryptValue(item.data),
+      })),
+    );
   }
 
   async getCollection<T>(collection: string): Promise<T[]> {
-    return Object.values(this.state.items)
-      .filter((i) => i.collection === collection && i.deletedAt === null)
-      .map((i) => i.data as T);
+    const rows = Object.values(this.state.items).filter(
+      (i) => i.collection === collection && i.deletedAt === null,
+    );
+    return Promise.all(rows.map(async (i) => (await this.decryptValue(i.data)) as T));
   }
 
   async getItem(collection: string, id: string): Promise<StoredItem | null> {
-    return this.state.items[this.k(collection, id)] ?? null;
+    const item = this.state.items[this.k(collection, id)];
+    if (!item) return null;
+    return { ...item, data: await this.decryptValue(item.data) };
   }
 
   async put(
@@ -324,10 +489,11 @@ export class LocalRepository implements Repository {
     opts?: { updatedAt?: number; outbox?: boolean },
   ): Promise<void> {
     const updatedAt = opts?.updatedAt ?? Date.now();
+    const encrypted = await this.encryptValue(data);
     this.state.items[this.k(collection, id)] = {
       collection,
       id,
-      data,
+      data: encrypted,
       updatedAt,
       deletedAt: null,
     };
@@ -341,7 +507,10 @@ export class LocalRepository implements Repository {
       const key = this.k(remote.collection, remote.id);
       const local = this.state.items[key];
       if (!local || remote.updatedAt > local.updatedAt) {
-        this.state.items[key] = { ...remote };
+        this.state.items[key] = {
+          ...remote,
+          data: await this.encryptValue(remote.data),
+        };
         changed = true;
       }
     }
@@ -356,7 +525,10 @@ export class LocalRepository implements Repository {
     this.state.items = {};
     this.state.meta["__outbox"] = "[]";
     for (const remote of items) {
-      this.state.items[this.k(remote.collection, remote.id)] = { ...remote };
+      this.state.items[this.k(remote.collection, remote.id)] = {
+        ...remote,
+        data: await this.encryptValue(remote.data),
+      };
     }
     this.persist();
     emit("remote");
@@ -394,11 +566,20 @@ export class LocalRepository implements Repository {
 
   async getMeta(key: string): Promise<string | null> {
     if (key === "__outbox") return this.state.meta["__outbox"] ?? null;
-    return this.state.meta[key] ?? null;
+    const raw = this.state.meta[key];
+    if (raw === undefined) return null;
+    if (raw === "" || !isEncryptedPayload(raw)) return raw;
+    const keyObj = await this.ensureKey();
+    return decryptWithKey(raw, keyObj);
   }
 
   async setMeta(key: string, value: string): Promise<void> {
-    this.state.meta[key] = value;
+    if (key === "__outbox") {
+      this.state.meta[key] = value;
+    } else {
+      this.state.meta[key] =
+        value === "" ? "" : await encryptWithKey(value, await this.ensureKey());
+    }
     this.persist();
   }
 

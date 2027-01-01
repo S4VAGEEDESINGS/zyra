@@ -6011,4 +6011,5 @@ dependencies = [
  "tauri-plugin-process",
  "tauri-plugin-sql",
  "tauri-plugin-updater",
+ "windows-sys 0.59.0",
 ]

@@ -356,6 +356,7 @@ export interface Settings {
   pinEnabled: boolean;
   pinSalt: string;
   pinHash: string;
+  pinIterations?: number;
   cardStyle: CardStyle;
   cardRadius: number;
   fontId: string;

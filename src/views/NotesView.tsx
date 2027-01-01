@@ -41,6 +41,7 @@ import type { Note, NoteAttachment, NoteGroup } from "../types";
 import { useT, type TKey } from "../lib/i18n";
 import { formatTimeAgo } from "../lib/date";
 import { newId } from "../lib/ids";
+import { sanitizeNoteHtml } from "../lib/sanitize";
 import { useUiStore } from "../stores/uiStore";
 import {
   useNoteStore,
@@ -104,7 +105,7 @@ export function NotesView() {
 
   useEffect(() => {
     if (editorRef.current && selectedNote) {
-      editorRef.current.innerHTML = selectedNote.content || "";
+      editorRef.current.innerHTML = sanitizeNoteHtml(selectedNote.content || "");
     }
     // Only reset the DOM when switching notes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -168,7 +169,7 @@ export function NotesView() {
 
   const saveContent = () => {
     if (!selectedNote || !editorRef.current) return;
-    const html = editorRef.current.innerHTML;
+    const html = sanitizeNoteHtml(editorRef.current.innerHTML);
     void updateNote(selectedNote.id, { content: html });
   };
 
@@ -189,7 +190,7 @@ export function NotesView() {
 
   const insertLink = () => {
     const url = window.prompt(t("notes.linkPrompt"));
-    if (url) exec("createLink", url);
+    if (url && /^(https?:\/\/|mailto:)/i.test(url.trim())) exec("createLink", url.trim());
   };
 
   const addTag = () => {
@@ -253,7 +254,7 @@ export function NotesView() {
       downloadText(htmlToMarkdown(selectedNote.content || ""), `${safeName}.md`, "text/markdown");
     } else {
       downloadText(
-        `<!doctype html><html><head><meta charset="utf-8"><title>${safeName}</title></head><body>${selectedNote.content || ""}</body></html>`,
+        `<!doctype html><html><head><meta charset="utf-8"><title>${safeName}</title></head><body>${sanitizeNoteHtml(selectedNote.content || "")}</body></html>`,
         `${safeName}.html`,
         "text/html",
       );
@@ -786,6 +787,11 @@ export function NotesView() {
                     data-placeholder={t("notes.placeholder")}
                     onInput={handleInput}
                     onBlur={saveContent}
+                    onPaste={(e) => {
+                      e.preventDefault();
+                      const text = e.clipboardData.getData("text/plain");
+                      if (text) document.execCommand("insertText", false, text);
+                    }}
                     className="rte min-h-[280px] text-[15px] leading-[1.85] outline-none"
                     style={{ fontSize: `${zoom}%` }}
                   />

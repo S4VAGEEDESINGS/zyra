@@ -151,4 +151,19 @@ describe("accounts + offline-first sync", () => {
     const remote = await getProvider().pull(0);
     expect(remote.map((r) => r.id)).toContain("t2");
   });
+
+  it("never stores demo account passwords in plain text", async () => {
+    const auth = useAuthStore.getState();
+    expect(await auth.signUp("hash-me@example.com", "super-secret-123", "Hash")).toBe(true);
+    const rawUsers = await repo.getMeta("stub:users");
+    expect(rawUsers).toBeTruthy();
+    expect(rawUsers).not.toContain("super-secret-123");
+    const users = JSON.parse(rawUsers ?? "[]") as Record<string, unknown>[];
+    const user = users.find((u) => u.email === "hash-me@example.com");
+    expect(user?.password).toBeUndefined();
+    expect(typeof user?.passwordHash).toBe("string");
+    expect(typeof user?.passwordSalt).toBe("string");
+    await auth.signOut();
+    expect(await useAuthStore.getState().signIn("hash-me@example.com", "super-secret-123")).toBe(true);
+  });
 });

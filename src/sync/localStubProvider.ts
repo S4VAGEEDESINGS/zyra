@@ -1,13 +1,34 @@
 import type { StoredItem } from "../types";
 import { repo } from "../lib/repo";
 import { newId } from "../lib/ids";
+import {
+  PBKDF2_ITERATIONS,
+  hashPassword,
+  randomSalt,
+  verifyPassword,
+} from "../lib/crypto";
 import { AuthError, type Session, type SyncProvider } from "./types";
 
 interface StubUser {
   userId: string;
   email: string;
   username: string;
-  password: string;
+  password?: string; // legacy plaintext field migrated on next login
+  passwordHash?: string;
+  passwordSalt?: string;
+  passwordIterations?: number;
+}
+
+async function verifyLegacyUser(user: StubUser, password: string): Promise<boolean> {
+  if (user.passwordHash && user.passwordSalt) {
+    return verifyPassword(
+      password,
+      user.passwordSalt,
+      user.passwordHash,
+      user.passwordIterations ?? PBKDF2_ITERATIONS,
+    );
+  }
+  return typeof user.password === "string" && user.password === password;
 }
 
 const USERS_KEY = "stub:users";
@@ -69,11 +90,14 @@ export class LocalStubProvider implements SyncProvider {
     if (users.some((u) => u.email === normalized)) {
       throw new AuthError("email_in_use");
     }
+    const passwordSalt = randomSalt();
     const user: StubUser = {
       userId: newId("user"),
       email: normalized,
       username: username.trim() || normalized.split("@")[0],
-      password,
+      passwordHash: await hashPassword(password, passwordSalt),
+      passwordSalt,
+      passwordIterations: PBKDF2_ITERATIONS,
     };
     users.push(user);
     await writeUsers(users);
@@ -90,8 +114,24 @@ export class LocalStubProvider implements SyncProvider {
   async signIn(email: string, password: string): Promise<Session> {
     const users = await readUsers();
     const normalized = normalizeEmail(email);
-    const user = users.find((u) => u.email === normalized && u.password === password);
-    if (!user) throw new AuthError("invalid_credentials");
+    const index = users.findIndex((u) => u.email === normalized);
+    if (index < 0) throw new AuthError("invalid_credentials");
+    const user = users[index];
+    const valid = await verifyLegacyUser(user, password);
+    if (!valid) throw new AuthError("invalid_credentials");
+    if (!user.passwordHash || !user.passwordSalt) {
+      // Upgrade old demo accounts that stored the password in plain text.
+      const passwordSalt = randomSalt();
+      users[index] = {
+        userId: user.userId,
+        email: user.email,
+        username: user.username,
+        passwordHash: await hashPassword(password, passwordSalt),
+        passwordSalt,
+        passwordIterations: PBKDF2_ITERATIONS,
+      };
+      await writeUsers(users);
+    }
     const session: Session = {
       userId: user.userId,
       email: user.email,

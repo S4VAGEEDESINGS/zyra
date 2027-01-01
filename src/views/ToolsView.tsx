@@ -1591,7 +1591,9 @@ function renderMarkdown(md: string): string {
   let html = md
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
   html = html.replace(
     /```([\s\S]*?)```/g,
     (_m, code: string) =>
@@ -1613,8 +1615,8 @@ function renderMarkdown(md: string): string {
   );
   html = html.replace(/^(\s*)[-*] (.*)$/gm, "$1• $2");
   html = html.replace(
-    /\[([^\]]+)\]\((https?:[^)]+)\)/g,
-    '<a href="$2" class="text-accent underline" target="_blank" rel="noreferrer">$1</a>',
+    /\[([^\]]+)\]\((https?:[^\s)"'<>]+)\)/g,
+    '<a href="$2" class="text-accent underline" target="_blank" rel="noopener noreferrer">$1</a>',
   );
   html = html.replace(/^---$/gm, "<hr class='my-3 border-white/15' />");
   html = html.replace(/\n/g, "<br />");

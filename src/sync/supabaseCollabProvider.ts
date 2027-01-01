@@ -1,5 +1,6 @@
 import type { PresencePeer, SharedProjectDoc } from "../types";
 import { CollabError, type CollabProvider } from "./collab";
+import { secureAuthStorage } from "./secureAuthStorage";
 
 // Real cloud collaboration provider (Supabase free tier).
 // See supabase/schema.sql for the `shared_projects` table + RLS policies.
@@ -82,7 +83,14 @@ export class SupabaseCollabProvider implements CollabProvider {
   private async client(): Promise<CollabClient> {
     if (!this.clientPromise) {
       this.clientPromise = import("@supabase/supabase-js").then(({ createClient }) =>
-        createClient(this.url, this.anonKey) as unknown as CollabClient,
+        createClient(this.url, this.anonKey, {
+          auth: {
+            storage: secureAuthStorage,
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: false,
+          },
+        }) as unknown as CollabClient,
       );
     }
     return this.clientPromise;

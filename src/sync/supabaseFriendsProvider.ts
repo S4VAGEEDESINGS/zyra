@@ -6,6 +6,7 @@ import type {
 } from "./friends";
 import { FriendsError, friendsChatChannel, friendsInboxChannel, pairKeyFor } from "./friends";
 import { newId } from "../lib/ids";
+import { secureAuthStorage } from "./secureAuthStorage";
 
 interface SupaUser {
   id: string;
@@ -140,7 +141,14 @@ export class SupabaseFriendsProvider implements FriendsProvider {
   private async client(): Promise<SBClient> {
     if (!this.clientPromise) {
       this.clientPromise = import("@supabase/supabase-js").then(({ createClient }) =>
-        createClient(this.url, this.anonKey) as unknown as SBClient,
+        createClient(this.url, this.anonKey, {
+          auth: {
+            storage: secureAuthStorage,
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: false,
+          },
+        }) as unknown as SBClient,
       );
     }
     return this.clientPromise;

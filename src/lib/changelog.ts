@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.23";
+export const APP_VERSION = "2.1.24";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,28 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.24",
+    date: "2027-01-02",
+    changes: [
+      c(
+        "new",
+        "Security hardening: all local data (tasks, notes, messages, settings, sessions, attachments and demo accounts) is now encrypted at rest with AES-256-GCM, and in the desktop app the master key is protected by Windows DPAPI. Cloud sessions are stored encrypted too, and Settings → Security now shows the protection status.",
+        "Blindaje de seguridad: todos los datos locales (tareas, notas, mensajes, ajustes, sesiones, adjuntos y cuentas demo) se cifran ahora en reposo con AES-256-GCM, y en la app de escritorio la clave maestra está protegida con Windows DPAPI. Las sesiones en la nube también se guardan cifradas, y Ajustes → Seguridad muestra ahora el estado de protección.",
+        "Renforcement de la sécurité : toutes les données locales (tâches, notes, messages, réglages, sessions, pièces jointes et comptes démo) sont désormais chiffrées au repos en AES-256-GCM, et dans l'app de bureau la clé maître est protégée par Windows DPAPI. Les sessions cloud sont aussi stockées chiffrées, et Réglages → Sécurité affiche l'état de protection.",
+        "Sicherheits-Härtung: Alle lokalen Daten (Aufgaben, Notizen, Nachrichten, Einstellungen, Sitzungen, Anhänge und Demo-Konten) werden jetzt im Ruhezustand mit AES-256-GCM verschlüsselt, und in der Desktop-App ist der Hauptschlüssel durch Windows DPAPI geschützt. Cloud-Sitzungen werden ebenfalls verschlüsselt gespeichert, und Einstellungen → Sicherheit zeigt jetzt den Schutzstatus.",
+        "Reforço de segurança: todos os dados locais (tarefas, notas, mensagens, definições, sessões, anexos e contas demo) são agora cifrados em repouso com AES-256-GCM, e na app de ambiente de trabalho a chave mestra é protegida pelo Windows DPAPI. As sessões na nuvem também são guardadas cifradas, e Definições → Segurança mostra agora o estado de proteção.",
+      ),
+      c(
+        "improved",
+        "Passwords (including legacy demo accounts) are hashed with PBKDF2-SHA256 (210,000 rounds), the PIN lock uses PBKDF2 with a progressive cooldown after failed attempts and upgrades old PIN hashes automatically, note HTML is sanitized before rendering/exporting, the app ships a strict Content Security Policy and shared projects/friends/messages now have server-side permission checks in Supabase.",
+        "Las contraseñas (incluidas las cuentas demo antiguas) se guardan con PBKDF2-SHA256 (210.000 rondas), el bloqueo PIN usa PBKDF2 con espera progresiva tras fallos y actualiza automáticamente los PIN antiguos, el HTML de las notas se sanea antes de mostrarlo/exportarlo, la app incluye una política CSP estricta y los proyectos compartidos/amigos/mensajes ahora tienen comprobaciones de permisos en el servidor de Supabase.",
+        "Les mots de passe (y compris les anciens comptes démo) sont hachés avec PBKDF2-SHA256 (210 000 tours), le verrouillage PIN utilise PBKDF2 avec attente progressive après échecs et met à niveau automatiquement les anciens PIN, le HTML des notes est nettoyé avant affichage/export, l'app applique une CSP stricte et les projets partagés/amis/messages ont désormais des contrôles de permissions côté serveur dans Supabase.",
+        "Passwörter (inklusive alter Demo-Konten) werden mit PBKDF2-SHA256 (210.000 Runden) gehasht, die PIN-Sperre nutzt PBKDF2 mit progressiver Wartezeit nach Fehlversuchen und aktualisiert alte PIN-Hashes automatisch, Notiz-HTML wird vor Anzeige/Export bereinigt, die App nutzt eine strenge CSP und geteilte Projekte/Freunde/Nachrichten haben jetzt serverseitige Berechtigungsprüfungen in Supabase.",
+        "As palavras-passe (incluindo contas demo antigas) são guardadas com PBKDF2-SHA256 (210 000 rondas), o bloqueio PIN usa PBKDF2 com espera progressiva após falhas e atualiza automaticamente PINs antigos, o HTML das notas é limpo antes de mostrar/exportar, a app inclui uma CSP rigorosa e projetos partilhados/amigos/mensagens têm agora verificações de permissões no servidor Supabase.",
+      ),
+    ],
+  },
   {
     version: "2.1.23",
     date: "2027-01-01",

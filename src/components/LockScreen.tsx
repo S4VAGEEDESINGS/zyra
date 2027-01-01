@@ -3,7 +3,13 @@ import { Lock } from "lucide-react";
 import { useT } from "../lib/i18n";
 import { useSettingsStore } from "../stores/settingsStore";
 import { useUiStore } from "../stores/uiStore";
-import { hashPin } from "../lib/crypto";
+import {
+  PIN_ITERATIONS,
+  hashPin,
+  isLegacyPinHash,
+  randomSalt,
+  verifyPin,
+} from "../lib/crypto";
 import { Button } from "./ui";
 
 export function LockScreen() {
@@ -13,24 +19,55 @@ export function LockScreen() {
   const [pin, setPin] = useState("");
   const [error, setError] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [attempts, setAttempts] = useState(0);
+  const [cooldownUntil, setCooldownUntil] = useState(0);
+  const [now, setNow] = useState(Date.now());
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
 
+  useEffect(() => {
+    if (cooldownUntil <= Date.now()) return;
+    const id = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(id);
+  }, [cooldownUntil]);
+
+  const cooldownLeft = Math.max(0, Math.ceil((cooldownUntil - now) / 1000));
+  const lockedOut = cooldownLeft > 0;
+
   const submit = async () => {
-    if (checking || pin.length === 0) return;
+    if (checking || pin.length === 0 || lockedOut) return;
     setChecking(true);
-    const hash = await hashPin(pin, settings.pinSalt);
+    const ok = await verifyPin(pin, settings.pinSalt, settings.pinHash, settings.pinIterations);
     setChecking(false);
-    if (hash === settings.pinHash) {
+    if (ok) {
       setPin("");
       setError(false);
+      setAttempts(0);
+      // Upgrade legacy single-hash PINs to PBKDF2 transparently.
+      if (isLegacyPinHash(settings.pinHash, settings.pinIterations)) {
+        const salt = randomSalt();
+        const hash = await hashPin(pin, salt, PIN_ITERATIONS);
+        await useSettingsStore.getState().update({
+          pinSalt: salt,
+          pinHash: hash,
+          pinIterations: PIN_ITERATIONS,
+        });
+      }
       setLocked(false);
     } else {
+      const next = attempts + 1;
+      setAttempts(next);
       setError(true);
       setPin("");
+      if (next >= 5) {
+        const cooldown = Math.min(300, 15 * 2 ** Math.floor((next - 5) / 2)) * 1000;
+        setCooldownUntil(Date.now() + cooldown);
+        setNow(Date.now());
+        setAttempts(0);
+      }
       window.setTimeout(() => inputRef.current?.focus(), 10);
     }
   };
@@ -66,7 +103,9 @@ export function LockScreen() {
             ref={inputRef}
             type="password"
             inputMode="numeric"
+            autoComplete="off"
             maxLength={6}
+            disabled={lockedOut}
             value={pin}
             onChange={(e) => {
               setPin(e.target.value.replace(/\D/g, "").slice(0, 6));
@@ -74,15 +113,21 @@ export function LockScreen() {
             }}
             placeholder={t("lock.placeholder")}
             className={`input text-center text-xl tracking-[0.4em] ${
-              error ? "border-red-400/70" : ""
+              error || lockedOut ? "border-red-400/70" : ""
             }`}
           />
-          {error && <p className="text-xs text-red-400">{t("lock.wrong")}</p>}
+          {lockedOut ? (
+            <p className="text-xs text-amber-300">
+              {t("lock.tooManyAttempts", { seconds: cooldownLeft })}
+            </p>
+          ) : (
+            error && <p className="text-xs text-red-400">{t("lock.wrong")}</p>
+          )}
           <Button
             type="submit"
             className="w-full"
             icon={<Lock size={15} />}
-            disabled={checking || pin.length < 4}
+            disabled={checking || pin.length < 4 || lockedOut}
           >
             {t("lock.unlock")}
           </Button>

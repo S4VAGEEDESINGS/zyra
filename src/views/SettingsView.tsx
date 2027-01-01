@@ -28,7 +28,14 @@ import {
 import { useUpdateStore } from "../stores/updateStore";
 import { APP_VERSION } from "../lib/changelog";
 import { isTauri } from "../lib/env";
-import { decryptJson, encryptJson, hashPin, randomSalt, type EncryptedBackup } from "../lib/crypto";
+import {
+  PIN_ITERATIONS,
+  decryptJson,
+  encryptJson,
+  hashPin,
+  randomSalt,
+  type EncryptedBackup,
+} from "../lib/crypto";
 import { useT, LANGUAGES, type TKey } from "../lib/i18n";
 import {
   SHORTCUT_ACTIONS,
@@ -259,8 +266,13 @@ export function SettingsView() {
       return;
     }
     const salt = randomSalt();
-    const hash = await hashPin(pinValue, salt);
-    await update({ pinEnabled: true, pinSalt: salt, pinHash: hash });
+    const hash = await hashPin(pinValue, salt, PIN_ITERATIONS);
+    await update({
+      pinEnabled: true,
+      pinSalt: salt,
+      pinHash: hash,
+      pinIterations: PIN_ITERATIONS,
+    });
     setPinOpen(false);
     setPinValue("");
     setPinConfirm("");
@@ -269,7 +281,7 @@ export function SettingsView() {
   };
 
   const disablePin = async () => {
-    await update({ pinEnabled: false, pinSalt: "", pinHash: "" });
+    await update({ pinEnabled: false, pinSalt: "", pinHash: "", pinIterations: 0 });
     toast(t("settings.pinDisabled"), "info");
   };
 
@@ -675,6 +687,44 @@ export function SettingsView() {
 
         <div className="xl:col-span-2">
           <SectionCard icon={<ShieldCheck size={16} />} title={t("settings.security")}>
+            <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {[
+                {
+                  icon: <ShieldCheck size={14} />,
+                  title: t("settings.secEncryptedTitle"),
+                  hint: t("settings.secEncryptedHint"),
+                },
+                {
+                  icon: <KeyRound size={14} />,
+                  title: t("settings.secAuthTitle"),
+                  hint: t("settings.secAuthHint"),
+                },
+                {
+                  icon: <Lock size={14} />,
+                  title: t("settings.secPinTitle"),
+                  hint: t("settings.secPinHint"),
+                },
+                {
+                  icon: <Database size={14} />,
+                  title: t("settings.secBackupTitle"),
+                  hint: t("settings.secBackupHint"),
+                },
+              ].map((item) => (
+                <div
+                  key={item.title}
+                  className="flex items-start gap-2.5 rounded-[13px] border border-emerald-400/15 bg-emerald-400/[0.04] p-3"
+                >
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-400/15 text-emerald-300">
+                    {item.icon}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium">{item.title}</p>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{item.hint}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mb-4 h-px bg-white/[0.06]" />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-accent/[0.12] text-accent">

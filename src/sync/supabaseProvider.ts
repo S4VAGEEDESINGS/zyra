@@ -1,5 +1,6 @@
 import type { StoredItem } from "../types";
 import { AuthError, type Session, type SyncProvider } from "./types";
+import { secureAuthStorage } from "./secureAuthStorage";
 
 // Real cloud provider. Activated automatically when VITE_SUPABASE_URL and
 // VITE_SUPABASE_ANON_KEY are present in the environment at build time.
@@ -93,7 +94,14 @@ export class SupabaseProvider implements SyncProvider {
   private async client(): Promise<SupabaseClient> {
     if (!this.clientPromise) {
       this.clientPromise = import("@supabase/supabase-js").then(({ createClient }) =>
-        createClient(this.url, this.anonKey) as unknown as SupabaseClient,
+        createClient(this.url, this.anonKey, {
+          auth: {
+            storage: secureAuthStorage,
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: false,
+          },
+        }) as unknown as SupabaseClient,
       );
     }
     return this.clientPromise;
