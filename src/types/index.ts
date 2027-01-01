@@ -263,6 +263,15 @@ export interface PresencePeer {
   lastSeen: string;
 }
 
+export interface ProjectChatAttachment {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  dataUrl: string;
+  expiresAt: string | null;
+}
+
 export interface ProjectChatNote {
   id: string;
   authorId: string;
@@ -270,6 +279,7 @@ export interface ProjectChatNote {
   authorEmail: string;
   text: string;
   color: string;
+  attachments?: ProjectChatAttachment[];
   createdAt: string;
 }
 

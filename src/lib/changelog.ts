@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.16";
+export const APP_VERSION = "2.1.17";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,20 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.17",
+    date: "2027-01-01",
+    changes: [
+      c(
+        "new",
+        "Project chat now supports file attachments: attach up to 3 files per note (max 1 MB each) with image previews and download for any file. Choose when the files expire — after 10 minutes, 1 hour, 24 hours, 7 days or 30 days — or keep them forever; expired files are removed automatically, even after reopening the app.",
+        "El chat de proyectos ahora admite archivos adjuntos: adjunta hasta 3 archivos por nota (máx. 1 MB cada uno) con vista previa de imágenes y descarga para cualquier archivo. Elige cuándo caducan —a los 10 minutos, 1 hora, 24 horas, 7 días o 30 días— o guárdalos para siempre; los archivos caducados se eliminan automáticamente, incluso al volver a abrir la app.",
+        "Le chat de projet prend désormais en charge les pièces jointes : joins jusqu'à 3 fichiers par note (max 1 Mo chacun) avec aperçu des images et téléchargement pour tout fichier. Choisis leur expiration — après 10 minutes, 1 heure, 24 heures, 7 jours ou 30 jours — ou garde-les pour toujours ; les fichiers expirés sont supprimés automatiquement, même après avoir rouvert l'app.",
+        "Der Projekt-Chat unterstützt jetzt Dateianhänge: Hänge bis zu 3 Dateien pro Notiz an (max. 1 MB pro Datei) mit Bildvorschau und Download für jede Datei. Wähle den Ablauf — nach 10 Minuten, 1 Stunde, 24 Stunden, 7 Tagen oder 30 Tagen — oder behalte sie für immer; abgelaufene Dateien werden automatisch entfernt, auch nach dem Neustart der App.",
+        "O chat de projetos agora suporta anexos: anexa até 3 ficheiros por nota (máx. 1 MB cada) com pré-visualização de imagens e transferência para qualquer ficheiro. Escolhe quando expiram — após 10 minutos, 1 hora, 24 horas, 7 dias ou 30 dias — ou guarda-os para sempre; os ficheiros expirados são removidos automaticamente, mesmo depois de reabrir a app.",
+      ),
+    ],
+  },
   {
     version: "2.1.16",
     date: "2027-01-01",

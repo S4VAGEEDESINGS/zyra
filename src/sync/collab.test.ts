@@ -128,6 +128,50 @@ describe("colaboración en proyectos", () => {
     expect(doc?.chat).toHaveLength(0);
   });
 
+  it("adjunta archivos al chat y elimina los caducados al recargar", async () => {
+    await loginAs("att-owner@zyra.app", "AttOwner");
+    const project = makeProject("pa", "Adjuntos");
+    await useCollabStore.getState().invite(project, [], "friend-att@zyra.app", "viewer");
+    const past = new Date(Date.now() - 1000).toISOString();
+    const future = new Date(Date.now() + 60_000).toISOString();
+    await useCollabStore.getState().sendChatNote("pa", "", "#fef08a", [
+      {
+        name: "old.txt",
+        type: "text/plain",
+        size: 2,
+        dataUrl: "data:text/plain;base64,aGk=",
+        expiresAt: past,
+      },
+      {
+        name: "keep.txt",
+        type: "text/plain",
+        size: 2,
+        dataUrl: "data:text/plain;base64,aGk=",
+        expiresAt: null,
+      },
+      {
+        name: "later.txt",
+        type: "text/plain",
+        size: 2,
+        dataUrl: "data:text/plain;base64,aGk=",
+        expiresAt: future,
+      },
+    ]);
+    let doc = useCollabStore.getState().docs.find((d) => d.id === "pa");
+    expect(doc?.chat?.[0].attachments?.map((a) => a.name)).toEqual([
+      "old.txt",
+      "keep.txt",
+      "later.txt",
+    ]);
+
+    await useCollabStore.getState().load();
+    doc = useCollabStore.getState().docs.find((d) => d.id === "pa");
+    expect(doc?.chat?.[0].attachments?.map((a) => a.name)).toEqual([
+      "keep.txt",
+      "later.txt",
+    ]);
+  });
+
   it("solo el propietario puede invitar, expulsar o borrar el proyecto compartido", async () => {
     await loginAs("owner2@zyra.app", "Owner2");
     const project = makeProject("p2", "Secreto");

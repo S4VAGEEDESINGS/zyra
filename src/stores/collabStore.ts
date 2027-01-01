@@ -14,6 +14,11 @@ import { CollabError } from "../sync/collab";
 import { newId } from "../lib/ids";
 import { nowISO } from "../lib/date";
 import { repo } from "../lib/repo";
+import {
+  nextChatExpiry,
+  pruneExpiredChat,
+  type ChatAttachmentInput,
+} from "../lib/projectChat";
 import { translate } from "../lib/i18n";
 import { playChime } from "../lib/notify";
 import { useSettingsStore } from "./settingsStore";
@@ -40,7 +45,12 @@ interface CollabState {
   declineInvite: (projectId: string) => Promise<void>;
   syncOwned: (project: Project, cards: ProjectCard[]) => Promise<void>;
   saveCards: (projectId: string, cards: ProjectCard[]) => Promise<void>;
-  sendChatNote: (projectId: string, text: string, color: string) => Promise<void>;
+  sendChatNote: (
+    projectId: string,
+    text: string,
+    color: string,
+    attachments?: ChatAttachmentInput[],
+  ) => Promise<void>;
   removeChatNote: (projectId: string, noteId: string) => Promise<void>;
   removeSharedDoc: (projectId: string) => Promise<void>;
 }
@@ -128,10 +138,15 @@ async function notifyNewChatNotes(docs: SharedProjectDoc[]): Promise<void> {
     const fromOthers = unseen.filter((n) => n.authorEmail.toLowerCase() !== email);
     if (fromOthers.length === 0) continue;
     const latest = fromOthers[fromOthers.length - 1];
+    const textPreview =
+      latest.text.trim() ||
+      (latest.attachments?.length
+        ? `📎 ${latest.attachments[0].name}`
+        : "");
     await pushNotification({
       kind: "project",
       title: translate(lang, "projects.chatNotifyTitle", { project: doc.name }),
-      body: `${latest.authorName || latest.authorEmail}: ${latest.text.slice(0, 160)}`,
+      body: `${latest.authorName || latest.authorEmail}: ${textPreview.slice(0, 160)}`,
       refId: doc.id,
     });
     changed = true;
@@ -166,6 +181,70 @@ async function fetchFreshDoc(
 const docSubs = new Map<string, () => void>();
 let inboxUnsub: (() => void) | null = null;
 let inboxEmail: string | null = null;
+let pruneTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleChatPrune(docs: SharedProjectDoc[]): void {
+  if (pruneTimer !== null) {
+    clearTimeout(pruneTimer);
+    pruneTimer = null;
+  }
+  let soonest: number | null = null;
+  for (const doc of docs) {
+    const t = nextChatExpiry(doc.chat, Date.now());
+    if (t !== null && (soonest === null || t < soonest)) soonest = t;
+  }
+  if (soonest === null) return;
+  const delay = Math.max(1000, soonest - Date.now() + 250);
+  pruneTimer = setTimeout(() => {
+    pruneTimer = null;
+    void pruneExpiredChatDocs();
+  }, delay);
+}
+
+async function pruneExpiredChatDocs(): Promise<void> {
+  const session = getActiveSession();
+  const docs = useCollabStore.getState().docs;
+  if (!session) {
+    scheduleChatPrune([]);
+    return;
+  }
+  const email = session.email.toLowerCase();
+  let changed = false;
+  let nextDocs = docs;
+  for (const doc of docs) {
+    const allowed =
+      doc.ownerId === session.userId ||
+      doc.members.some(
+        (m) => m.email.toLowerCase() === email && m.status === "accepted",
+      );
+    if (!allowed) continue;
+    let base: SharedProjectDoc;
+    try {
+      base = await fetchFreshDoc(doc.id, doc);
+    } catch {
+      base = doc;
+    }
+    const pruned = pruneExpiredChat(base.chat, Date.now());
+    if (!pruned.changed) continue;
+    const next: SharedProjectDoc = {
+      ...base,
+      chat: pruned.chat,
+      updatedAt: nowISO(),
+    };
+    try {
+      await getCollabProvider().saveDoc(next);
+      nextDocs = upsertDoc(nextDocs, next);
+      changed = true;
+    } catch {
+      /* retry on next schedule/refresh */
+    }
+  }
+  if (changed) {
+    useCollabStore.setState({ docs: nextDocs });
+    void notifyNewChatNotes(nextDocs);
+  }
+  scheduleChatPrune(useCollabStore.getState().docs);
+}
 
 async function refreshDoc(projectId: string): Promise<void> {
   try {
@@ -183,6 +262,7 @@ async function refreshDoc(projectId: string): Promise<void> {
     if (current && current.updatedAt === fresh.updatedAt) return;
     const docs = upsertDoc(useCollabStore.getState().docs, fresh);
     useCollabStore.setState({ docs });
+    scheduleChatPrune(docs);
     void notifyNewInvites([fresh]);
     void notifyNewChatNotes([fresh]);
   } catch {
@@ -287,14 +367,18 @@ export const useCollabStore = create<CollabState>((set, get) => ({
     try {
       if (!getActiveSession()) {
         set({ docs: [], loaded: true, loading: false });
+        scheduleChatPrune([]);
         await syncSubscriptions([]);
         return;
       }
       const docs = await getCollabProvider().listDocs();
       set({ docs, loaded: true, loading: false });
-      await notifyNewInvites(docs);
-      await notifyNewChatNotes(docs);
-      await syncSubscriptions(docs);
+      scheduleChatPrune(docs);
+      await pruneExpiredChatDocs();
+      const latestDocs = get().docs;
+      await notifyNewInvites(latestDocs);
+      await notifyNewChatNotes(latestDocs);
+      await syncSubscriptions(latestDocs);
     } catch (err) {
       console.warn("Collab load failed", err);
       set({ loading: false, loaded: true });
@@ -433,10 +517,18 @@ export const useCollabStore = create<CollabState>((set, get) => ({
     set({ docs: upsertDoc(get().docs, next) });
   },
 
-  async sendChatNote(projectId, text, color) {
+  async sendChatNote(projectId, text, color, attachments) {
     const session = requireSession();
     const content = text.trim();
-    if (!content) return;
+    const files = (attachments ?? []).map((a) => ({
+      id: newId("catt"),
+      name: a.name,
+      type: a.type,
+      size: a.size,
+      dataUrl: a.dataUrl,
+      expiresAt: a.expiresAt,
+    }));
+    if (!content && files.length === 0) return;
     const doc = get().docs.find((d) => d.id === projectId);
     if (!doc) throw new CollabError("not_found");
     const email = session.email.toLowerCase();
@@ -454,6 +546,7 @@ export const useCollabStore = create<CollabState>((set, get) => ({
       authorEmail: email,
       text: content.slice(0, 1200),
       color,
+      ...(files.length > 0 ? { attachments: files } : {}),
       createdAt: nowISO(),
     };
     const next: SharedProjectDoc = {
@@ -463,6 +556,7 @@ export const useCollabStore = create<CollabState>((set, get) => ({
     };
     await getCollabProvider().saveDoc(next);
     set({ docs: upsertDoc(get().docs, next) });
+    scheduleChatPrune(get().docs);
   },
 
   async removeChatNote(projectId, noteId) {
@@ -484,6 +578,7 @@ export const useCollabStore = create<CollabState>((set, get) => ({
     };
     await getCollabProvider().saveDoc(next);
     set({ docs: upsertDoc(get().docs, next) });
+    scheduleChatPrune(get().docs);
   },
 
   async removeSharedDoc(projectId) {

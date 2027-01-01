@@ -1,11 +1,28 @@
-import { useEffect, useMemo, useState } from "react";
-import { MessageSquare, Send, StickyNote, Trash2, Users } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Clock,
+  FileText,
+  MessageSquare,
+  Paperclip,
+  Send,
+  StickyNote,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
 import type { ProjectChatNote } from "../../types";
-import { useT } from "../../lib/i18n";
-import { formatTimeAgo } from "../../lib/date";
+import { useT, type TKey } from "../../lib/i18n";
+import { formatTimeAgo, intlLocale } from "../../lib/date";
+import { newId } from "../../lib/ids";
+import {
+  MAX_CHAT_FILE_BYTES,
+  MAX_CHAT_FILES_PER_NOTE,
+  formatChatBytes,
+} from "../../lib/projectChat";
 import { useCollabStore } from "../../stores/collabStore";
 import { useAuthStore } from "../../stores/authStore";
 import { useSettingsStore } from "../../stores/settingsStore";
+import { useUiStore } from "../../stores/uiStore";
 import { Button, Modal } from "../ui";
 
 export const STICKY_PALETTE = [
@@ -27,6 +44,55 @@ function noteRotation(id: string): number {
   return ((sum % 5) - 2) * 0.8;
 }
 
+const EXPIRY_OPTIONS: { id: string; ms: number; key: TKey }[] = [
+  { id: "forever", ms: 0, key: "projects.chatExpireForever" },
+  { id: "10m", ms: 10 * 60 * 1000, key: "projects.chatExpire10m" },
+  { id: "1h", ms: 60 * 60 * 1000, key: "projects.chatExpire1h" },
+  { id: "24h", ms: 24 * 60 * 60 * 1000, key: "projects.chatExpire24h" },
+  { id: "7d", ms: 7 * 24 * 60 * 60 * 1000, key: "projects.chatExpire7d" },
+  { id: "30d", ms: 30 * 24 * 60 * 60 * 1000, key: "projects.chatExpire30d" },
+];
+
+interface PendingFile {
+  key: string;
+  name: string;
+  type: string;
+  size: number;
+  dataUrl: string;
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("read"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function formatRemaining(expiresAt: string, lang: string): string {
+  const diff = Math.max(0, Date.parse(expiresAt) - Date.now());
+  const mins = Math.max(1, Math.ceil(diff / 60000));
+  let value = mins;
+  let unit: "minute" | "hour" | "day" = "minute";
+  if (mins >= 24 * 60) {
+    value = Math.ceil(mins / (24 * 60));
+    unit = "day";
+  } else if (mins >= 60) {
+    value = Math.ceil(mins / 60);
+    unit = "hour";
+  }
+  try {
+    return new Intl.NumberFormat(intlLocale(lang as never), {
+      style: "unit",
+      unit,
+      unitDisplay: "narrow",
+    }).format(value);
+  } catch {
+    return `${value} ${unit === "minute" ? "min" : unit === "hour" ? "h" : "d"}`;
+  }
+}
+
 export function ProjectChatModal({
   open,
   projectId,
@@ -39,19 +105,25 @@ export function ProjectChatModal({
   const t = useT();
   const lang = useSettingsStore((s) => s.settings.language);
   const session = useAuthStore((s) => s.session);
+  const toast = useUiStore((s) => s.toast);
   const doc = useCollabStore((s) =>
     projectId ? s.docs.find((d) => d.id === projectId) ?? null : null,
   );
   const [text, setText] = useState("");
   const [color, setColor] = useState<string>(STICKY_PALETTE[0].bg);
+  const [expiry, setExpiry] = useState("forever");
+  const [pending, setPending] = useState<PendingFile[]>([]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
     setText("");
     setError(false);
     setSending(false);
+    setPending([]);
+    setExpiry("forever");
     setColor(STICKY_PALETTE[Math.floor(Math.random() * STICKY_PALETTE.length)].bg);
   }, [open, projectId]);
 
@@ -74,14 +146,69 @@ export function ProjectChatModal({
     !!session &&
     (doc?.ownerId === session.userId || note.authorEmail.toLowerCase() === selfEmail);
 
+  const handleFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList);
+    let slots = MAX_CHAT_FILES_PER_NOTE - pending.length;
+    let warnedLimit = false;
+    for (const file of files) {
+      if (slots <= 0) {
+        if (!warnedLimit) {
+          toast(
+            t("projects.chatFilesLimit", { count: MAX_CHAT_FILES_PER_NOTE }),
+            "error",
+          );
+          warnedLimit = true;
+        }
+        break;
+      }
+      if (file.size > MAX_CHAT_FILE_BYTES) {
+        toast(
+          t("projects.chatFileTooBig", {
+            size: formatChatBytes(MAX_CHAT_FILE_BYTES),
+          }),
+          "error",
+        );
+        continue;
+      }
+      try {
+        const dataUrl = await readFileAsDataUrl(file);
+        slots -= 1;
+        setPending((prev) => [
+          ...prev,
+          {
+            key: newId("pf"),
+            name: file.name,
+            type: file.type || "application/octet-stream",
+            size: file.size,
+            dataUrl,
+          },
+        ]);
+      } catch {
+        toast(t("projects.chatFileError"), "error");
+      }
+    }
+  };
+
   const send = async () => {
     const content = text.trim();
-    if (!content || sending) return;
+    if ((!content && pending.length === 0) || sending) return;
     setSending(true);
     setError(false);
     try {
-      await useCollabStore.getState().sendChatNote(projectId, content, color);
+      const option = EXPIRY_OPTIONS.find((o) => o.id === expiry) ?? EXPIRY_OPTIONS[0];
+      const expiresAt =
+        option.ms > 0 ? new Date(Date.now() + option.ms).toISOString() : null;
+      const attachments = pending.map((f) => ({
+        name: f.name,
+        type: f.type,
+        size: f.size,
+        dataUrl: f.dataUrl,
+        expiresAt,
+      }));
+      await useCollabStore.getState().sendChatNote(projectId, content, color, attachments);
       setText("");
+      setPending([]);
     } catch {
       setError(true);
     } finally {
@@ -143,7 +270,7 @@ export function ProjectChatModal({
           </div>
         </div>
 
-        <div className="max-h-[42vh] min-h-[200px] overflow-y-auto rounded-[16px] border border-white/[0.07] bg-black/[0.16] p-4">
+        <div className="max-h-[44vh] min-h-[200px] overflow-y-auto rounded-[16px] border border-white/[0.07] bg-black/[0.16] p-4">
           {notes.length === 0 ? (
             <div className="flex h-full min-h-[168px] flex-col items-center justify-center px-4 text-center">
               <div className="relative mb-3 flex h-14 w-14 rotate-[-4deg] items-center justify-center rounded-[6px] bg-[#fde68a] text-[#713f12] shadow-[0_14px_28px_-12px_rgba(0,0,0,0.7)]">
@@ -160,6 +287,7 @@ export function ProjectChatModal({
               {notes.map((note) => {
                 const ink = stickyInk(note.color);
                 const mine = note.authorEmail.toLowerCase() === selfEmail;
+                const attachments = note.attachments ?? [];
                 return (
                   <div
                     key={note.id}
@@ -197,9 +325,71 @@ export function ProjectChatModal({
                         </button>
                       )}
                     </div>
-                    <p className="whitespace-pre-wrap break-words text-[12px] leading-snug">
-                      {note.text}
-                    </p>
+
+                    {attachments.length > 0 && (
+                      <div className="mb-2 space-y-1.5">
+                        {attachments.map((att) => {
+                          const isImage =
+                            att.type.startsWith("image/") &&
+                            att.dataUrl.startsWith("data:image/");
+                          const expiryText = att.expiresAt
+                            ? t("projects.chatExpiresIn", {
+                                time: formatRemaining(att.expiresAt, lang),
+                              })
+                            : t("projects.chatExpireForever");
+                          return isImage ? (
+                            <a
+                              key={att.id}
+                              href={att.dataUrl}
+                              download={att.name}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={`${att.name} · ${expiryText}`}
+                              className="group/att relative block overflow-hidden rounded-md border border-black/10 bg-black/5"
+                            >
+                              <img
+                                src={att.dataUrl}
+                                alt={att.name}
+                                className="h-20 w-full object-cover transition group-hover/att:scale-[1.03]"
+                              />
+                              <span className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-black/55 px-1.5 py-1 text-[8px] font-medium text-white">
+                                <span className="truncate">{att.name}</span>
+                                <span className="flex shrink-0 items-center gap-0.5">
+                                  <Clock size={8} />
+                                  {att.expiresAt ? formatRemaining(att.expiresAt, lang) : "∞"}
+                                </span>
+                              </span>
+                            </a>
+                          ) : (
+                            <a
+                              key={att.id}
+                              href={att.dataUrl}
+                              download={att.name}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={`${att.name} · ${expiryText}`}
+                              className="flex items-center gap-1.5 rounded-md border border-black/10 bg-black/[0.06] px-2 py-1.5 transition hover:bg-black/10"
+                            >
+                              <FileText size={14} className="shrink-0 opacity-70" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-[10px] font-semibold">
+                                  {att.name}
+                                </span>
+                                <span className="block truncate text-[8px] opacity-75">
+                                  {formatChatBytes(att.size)} · {expiryText}
+                                </span>
+                              </span>
+                            </a>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {note.text && (
+                      <p className="whitespace-pre-wrap break-words text-[12px] leading-snug">
+                        {note.text}
+                      </p>
+                    )}
                     <span className="mt-2 block text-right text-[9px] font-medium opacity-60">
                       {formatTimeAgo(note.createdAt, lang)}
                     </span>
@@ -231,12 +421,77 @@ export function ProjectChatModal({
                   style={{ backgroundColor: c.bg }}
                 />
               ))}
-              {session && (
-                <span className="ml-auto text-[10px] text-muted">
-                  {t("projects.chatAs", { name: session.username })}
-                </span>
-              )}
+              <span className="mx-1 h-4 w-px bg-white/[0.08]" />
+              <button
+                type="button"
+                title={t("projects.chatAttach")}
+                disabled={pending.length >= MAX_CHAT_FILES_PER_NOTE || sending}
+                onClick={() => fileInputRef.current?.click()}
+                className="flex h-6 items-center gap-1 rounded-md border border-white/[0.09] bg-white/[0.04] px-2 text-[10px] font-medium text-muted transition hover:border-amber-300/40 hover:text-amber-200 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Paperclip size={11} />
+                {t("projects.chatAttach")}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={(e) => {
+                  void handleFiles(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+              <label className="ml-auto flex items-center gap-1 text-[10px] text-muted">
+                <Clock size={11} />
+                {t("projects.chatExpiry")}
+                <select
+                  value={expiry}
+                  onChange={(e) => setExpiry(e.target.value)}
+                  className="rounded-md border border-white/[0.09] px-1.5 py-1 text-[10px] font-medium text-content outline-none"
+                  style={{ backgroundColor: "rgb(var(--c-elevated))" }}
+                >
+                  {EXPIRY_OPTIONS.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {t(o.key)}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
+
+            {pending.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                {pending.map((f) => (
+                  <span
+                    key={f.key}
+                    className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.05] px-2 py-1 text-[10px]"
+                  >
+                    {f.type.startsWith("image/") ? (
+                      <img
+                        src={f.dataUrl}
+                        alt={f.name}
+                        className="h-5 w-5 rounded object-cover"
+                      />
+                    ) : (
+                      <FileText size={12} className="text-muted" />
+                    )}
+                    <span className="max-w-[140px] truncate font-medium">{f.name}</span>
+                    <span className="text-[9px] text-muted">{formatChatBytes(f.size)}</span>
+                    <button
+                      type="button"
+                      aria-label={t("projects.chatRemoveFile")}
+                      title={t("projects.chatRemoveFile")}
+                      onClick={() => setPending((prev) => prev.filter((x) => x.key !== f.key))}
+                      className="rounded p-0.5 text-muted transition hover:bg-white/[0.08] hover:text-content"
+                    >
+                      <X size={11} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
             <div className="flex items-end gap-2">
               <textarea
                 value={text}
@@ -255,11 +510,16 @@ export function ProjectChatModal({
               <Button
                 icon={<Send size={14} />}
                 onClick={() => void send()}
-                disabled={!text.trim() || sending}
+                disabled={(!text.trim() && pending.length === 0) || sending}
               >
                 {t("projects.chatSend")}
               </Button>
             </div>
+            {session && (
+              <p className="mt-1.5 text-right text-[10px] text-muted">
+                {t("projects.chatAs", { name: session.username })}
+              </p>
+            )}
           </div>
         ) : (
           <p className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5 text-xs text-muted">
