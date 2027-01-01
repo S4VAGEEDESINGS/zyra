@@ -100,6 +100,34 @@ describe("colaboración en proyectos", () => {
     expect(updated?.cards[0].column).toBe("doing");
   });
 
+  it("permite notas de chat a lectores sin tocar el tablero", async () => {
+    await loginAs("chat-owner@zyra.app", "ChatOwner");
+    const project = makeProject("pc", "Chat");
+    await useCollabStore
+      .getState()
+      .invite(project, [makeCard("cc", "pc")], "chat-viewer@zyra.app", "viewer");
+
+    await loginAs("chat-viewer@zyra.app", "ChatViewer");
+    await useCollabStore.getState().load();
+    await useCollabStore.getState().acceptInvite("pc");
+    await useCollabStore.getState().sendChatNote("pc", "Añadí una idea nueva", "#fef08a");
+    let doc = useCollabStore.getState().docs.find((d) => d.id === "pc");
+    expect(doc?.chat).toHaveLength(1);
+    expect(doc?.chat?.[0].text).toBe("Añadí una idea nueva");
+    expect(doc?.chat?.[0].authorEmail).toBe("chat-viewer@zyra.app");
+
+    await expect(useCollabStore.getState().saveCards("pc", [])).rejects.toBeInstanceOf(CollabError);
+
+    await loginAs("chat-owner@zyra.app", "ChatOwner");
+    await useCollabStore.getState().load();
+    doc = useCollabStore.getState().docs.find((d) => d.id === "pc");
+    expect(doc?.chat?.[0].text).toBe("Añadí una idea nueva");
+    const noteId = doc!.chat![0].id;
+    await useCollabStore.getState().removeChatNote("pc", noteId);
+    doc = useCollabStore.getState().docs.find((d) => d.id === "pc");
+    expect(doc?.chat).toHaveLength(0);
+  });
+
   it("solo el propietario puede invitar, expulsar o borrar el proyecto compartido", async () => {
     await loginAs("owner2@zyra.app", "Owner2");
     const project = makeProject("p2", "Secreto");

@@ -16,6 +16,7 @@ import {
   CheckCircle2,
   X,
   ChevronDown,
+  MessageSquare,
 } from "lucide-react";
 import type {
   Note,
@@ -47,6 +48,7 @@ import { useAuthStore } from "../stores/authStore";
 import { useUiStore } from "../stores/uiStore";
 import { ProjectBoard, type CardDraft } from "../components/project/ProjectBoard";
 import { ShareModal } from "../components/project/ShareModal";
+import { ProjectChatModal } from "../components/project/ProjectChatModal";
 import {
   Button,
   ColorPicker,
@@ -100,6 +102,7 @@ export function ProjectsView() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Project | null>(null);
   const [deleting, setDeleting] = useState<Project | null>(null);
+  const [chatProjectId, setChatProjectId] = useState<string | null>(null);
 
   useEffect(() => {
     void useCollabStore.getState().load();
@@ -196,12 +199,20 @@ export function ProjectsView() {
 
   if (activeId && (activeOwn || activeDoc)) {
     return (
-      <ProjectWorkspace
-        key={activeId}
-        project={activeOwn}
-        doc={activeDoc}
-        onBack={() => setActiveId(null)}
-      />
+      <>
+        <ProjectWorkspace
+          key={activeId}
+          project={activeOwn}
+          doc={activeDoc}
+          onBack={() => setActiveId(null)}
+          onOpenChat={() => setChatProjectId(activeId)}
+        />
+        <ProjectChatModal
+          open={chatProjectId !== null}
+          projectId={chatProjectId}
+          onClose={() => setChatProjectId(null)}
+        />
+      </>
     );
   }
 
@@ -390,6 +401,25 @@ export function ProjectsView() {
                               {acceptedMembers > 0 && ` · ${acceptedMembers + 1}`}
                             </span>
                           )}
+                          {doc && (
+                            <button
+                              type="button"
+                              title={t("projects.chat")}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setChatProjectId(project.id);
+                              }}
+                              className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted transition hover:border-amber-300/40 hover:bg-amber-300/10 hover:text-amber-200"
+                            >
+                              <MessageSquare size={11} />
+                              {t("projects.chatButton")}
+                              {(doc.chat?.length ?? 0) > 0 && (
+                                <span className="rounded-full bg-amber-300/20 px-1.5 text-[10px] font-semibold text-amber-200">
+                                  {doc.chat?.length}
+                                </span>
+                              )}
+                            </button>
+                          )}
                         </div>
                         <span className="flex items-center gap-1 text-[11px] font-medium text-accent opacity-0 transition group-hover:opacity-100">
                           {t("projects.openBoard")} <ArrowRight size={12} />
@@ -453,12 +483,31 @@ export function ProjectsView() {
                       {doc.description && (
                         <p className="mt-3 line-clamp-2 text-xs text-muted">{doc.description}</p>
                       )}
-                      <div className="mt-4 flex items-center justify-between">
+                      <div className="mt-4 flex items-center justify-between gap-2">
                         <span className="text-[11px] text-muted">
                           {t("projects.cardsCount", { count: doc.cards.length })}
                         </span>
-                        <span className="flex items-center gap-1 text-[11px] font-medium text-accent opacity-0 transition group-hover:opacity-100">
-                          {t("projects.openBoard")} <ArrowRight size={12} />
+                        <span className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            title={t("projects.chat")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setChatProjectId(doc.id);
+                            }}
+                            className="flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5 text-[11px] font-medium text-muted transition hover:border-amber-300/40 hover:bg-amber-300/10 hover:text-amber-200"
+                          >
+                            <MessageSquare size={11} />
+                            {t("projects.chatButton")}
+                            {(doc.chat?.length ?? 0) > 0 && (
+                              <span className="rounded-full bg-amber-300/20 px-1.5 text-[10px] font-semibold text-amber-200">
+                                {doc.chat?.length}
+                              </span>
+                            )}
+                          </button>
+                          <span className="flex items-center gap-1 text-[11px] font-medium text-accent opacity-0 transition group-hover:opacity-100">
+                            {t("projects.openBoard")} <ArrowRight size={12} />
+                          </span>
                         </span>
                       </div>
                     </div>
@@ -491,6 +540,11 @@ export function ProjectsView() {
           if (deleting) void deleteProject(deleting);
         }}
       />
+      <ProjectChatModal
+        open={chatProjectId !== null}
+        projectId={chatProjectId}
+        onClose={() => setChatProjectId(null)}
+      />
     </div>
   );
 }
@@ -501,10 +555,12 @@ function ProjectWorkspace({
   project,
   doc,
   onBack,
+  onOpenChat,
 }: {
   project: Project | null;
   doc: SharedProjectDoc | null;
   onBack: () => void;
+  onOpenChat: () => void;
 }) {
   const t = useT();
   const session = useAuthStore((s) => s.session);
@@ -884,6 +940,21 @@ function ProjectWorkspace({
               )}
             </span>
           </div>
+        )}
+
+        {doc && (
+          <Button
+            variant="outline"
+            icon={<MessageSquare size={15} />}
+            onClick={onOpenChat}
+          >
+            {t("projects.chatButton")}
+            {(doc.chat?.length ?? 0) > 0 && (
+              <span className="rounded-full bg-amber-300/20 px-1.5 text-[10px] font-semibold text-amber-200">
+                {doc.chat?.length}
+              </span>
+            )}
+          </Button>
         )}
 
         {isOwner && project && (

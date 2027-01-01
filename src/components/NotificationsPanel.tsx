@@ -10,6 +10,8 @@ import {
   CheckCircle2,
   MailPlus,
   MessageCircle,
+  MessageSquare,
+  StickyNote,
   UserPlus,
 } from "lucide-react";
 import { useT } from "../lib/i18n";
@@ -45,6 +47,8 @@ export function NotificationsPanel() {
         return { Icon: UserPlus, color: "#60a5fa" };
       case "message":
         return { Icon: MessageCircle, color: "#34d399" };
+      case "project":
+        return { Icon: StickyNote, color: "#fbbf24" };
       default:
         return { Icon: Bell, color: "rgb(var(--c-accent))" };
     }
@@ -158,6 +162,19 @@ export function NotificationsPanel() {
                             className="flex items-center gap-1 rounded-full border border-white/[0.1] bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-content transition hover:bg-white/[0.1]"
                           >
                             <MailPlus size={10} /> {t("projects.accept")}
+                          </button>
+                        )}
+                        {notif.kind === "project" && notif.refId && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await markNotificationRead(notif.id);
+                              setView("projects");
+                              setOpen(false);
+                            }}
+                            className="flex items-center gap-1 rounded-full border border-white/[0.1] bg-white/[0.05] px-2 py-0.5 text-[10px] font-medium text-content transition hover:bg-white/[0.1]"
+                          >
+                            <MessageSquare size={10} /> {t("projects.chatOpen")}
                           </button>
                         )}
                       </div>

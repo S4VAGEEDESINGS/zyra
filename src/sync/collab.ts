@@ -102,6 +102,19 @@ function canSave(existing: SharedProjectDoc, next: SharedProjectDoc, userId: str
       nextMember.id === member.id
     );
   }
+  if (member.role === "viewer") {
+    // Viewers may only post/remove chat notes: project metadata, members and cards stay untouched.
+    return (
+      next.ownerId === existing.ownerId &&
+      next.ownerName === existing.ownerName &&
+      next.ownerEmail === existing.ownerEmail &&
+      next.name === existing.name &&
+      next.description === existing.description &&
+      next.color === existing.color &&
+      JSON.stringify(next.members) === JSON.stringify(existing.members) &&
+      JSON.stringify(next.cards) === JSON.stringify(existing.cards)
+    );
+  }
   if (member.role !== "editor") return false;
   // Editors can edit board content but cannot manage members or ownership.
   return (

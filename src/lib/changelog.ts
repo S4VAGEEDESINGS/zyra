@@ -1,6 +1,6 @@
 import type { Language } from "../types";
 
-export const APP_VERSION = "2.1.15";
+export const APP_VERSION = "2.1.16";
 
 export type ChangeKind = "new" | "improved" | "fixed";
 
@@ -27,6 +27,20 @@ function c(
 }
 
 export const CHANGELOG: ChangelogRelease[] = [
+  {
+    version: "2.1.16",
+    date: "2027-01-01",
+    changes: [
+      c(
+        "new",
+        "Shared projects now have a group chat with sticky notes: press the Chat button on any shared project (card or board) to post colourful post-it notes for your team, pick the note colour and delete your own notes. New notes trigger an in-app notification so the other person knows what changed.",
+        "Los proyectos compartidos ahora tienen chat grupal con notas adhesivas: pulsa el botón Chat en cualquier proyecto compartido (tarjeta o tablero) para publicar notas estilo post-it de colores para tu equipo, elegir el color y borrar tus propias notas. Las notas nuevas generan una notificación en la app para avisar a la otra persona de lo que ha cambiado.",
+        "Les projets partagés ont désormais un chat de groupe avec post-it : appuie sur le bouton Chat d'un projet partagé (carte ou tableau) pour publier des post-it colorés pour ton équipe, choisir la couleur et supprimer tes propres notes. Les nouvelles notes déclenchent une notification dans l'app pour prévenir l'autre personne de ce qui a changé.",
+        "Geteilte Projekte haben jetzt einen Gruppen-Chat mit Haftnotizen: Klicke bei einem geteilten Projekt (Karte oder Board) auf Chat, um bunte Post-it-Notizen für dein Team zu posten, die Farbe zu wählen und eigene Notizen zu löschen. Neue Notizen erzeugen eine In-App-Benachrichtigung, damit die andere Person über Änderungen informiert wird.",
+        "Os projetos partilhados agora têm chat de grupo com notas adesivas: usa o botão Chat em qualquer projeto partilhado (cartão ou quadro) para publicar notas post-it coloridas para a tua equipa, escolher a cor e apagar as tuas próprias notas. As notas novas geram uma notificação na app para avisar a outra pessoa do que mudou.",
+      ),
+    ],
+  },
   {
     version: "2.1.15",
     date: "2027-01-01",

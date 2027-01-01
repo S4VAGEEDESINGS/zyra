@@ -231,7 +231,7 @@ export interface ProjectCard {
   updatedAt: string;
 }
 
-export type NotificationKind = "reminder" | "focus" | "invite" | "friend" | "message" | "system";
+export type NotificationKind = "reminder" | "focus" | "invite" | "friend" | "message" | "project" | "system";
 
 export interface AppNotification {
   id: string;
@@ -263,6 +263,16 @@ export interface PresencePeer {
   lastSeen: string;
 }
 
+export interface ProjectChatNote {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorEmail: string;
+  text: string;
+  color: string;
+  createdAt: string;
+}
+
 export interface SharedProjectDoc {
   id: string;
   ownerId: string;
@@ -273,6 +283,7 @@ export interface SharedProjectDoc {
   color: string;
   members: ProjectMember[];
   cards: ProjectCard[];
+  chat?: ProjectChatNote[];
   updatedAt: string;
 }
 

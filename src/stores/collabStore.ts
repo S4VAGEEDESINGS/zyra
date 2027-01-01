@@ -4,6 +4,7 @@ import type {
   PresencePeer,
   Project,
   ProjectCard,
+  ProjectChatNote,
   ProjectMember,
   SharedProjectDoc,
 } from "../types";
@@ -39,6 +40,8 @@ interface CollabState {
   declineInvite: (projectId: string) => Promise<void>;
   syncOwned: (project: Project, cards: ProjectCard[]) => Promise<void>;
   saveCards: (projectId: string, cards: ProjectCard[]) => Promise<void>;
+  sendChatNote: (projectId: string, text: string, color: string) => Promise<void>;
+  removeChatNote: (projectId: string, noteId: string) => Promise<void>;
   removeSharedDoc: (projectId: string) => Promise<void>;
 }
 
@@ -90,6 +93,76 @@ async function notifyNewInvites(docs: SharedProjectDoc[]): Promise<void> {
   }
 }
 
+function parseSeen(raw: string | null): Set<string> {
+  if (!raw) return new Set();
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return new Set(
+      Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [],
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+async function notifyNewChatNotes(docs: SharedProjectDoc[]): Promise<void> {
+  const session = getActiveSession();
+  if (!session) return;
+  const email = session.email.toLowerCase();
+  const lang = useSettingsStore.getState().settings.language;
+  const seen = parseSeen(await repo.getMeta("notif:seenProjectNotes"));
+  let changed = false;
+  for (const doc of docs) {
+    const notes = doc.chat ?? [];
+    if (notes.length === 0) continue;
+    const accepted =
+      doc.ownerId === session.userId ||
+      doc.members.some(
+        (m) => m.email.toLowerCase() === email && m.status === "accepted",
+      );
+    const unseen = notes.filter((n) => !seen.has(n.id));
+    if (unseen.length === 0) continue;
+    for (const n of unseen) seen.add(n.id);
+    if (!accepted) continue;
+    // Only ping once per refresh batch with the newest note from someone else.
+    const fromOthers = unseen.filter((n) => n.authorEmail.toLowerCase() !== email);
+    if (fromOthers.length === 0) continue;
+    const latest = fromOthers[fromOthers.length - 1];
+    await pushNotification({
+      kind: "project",
+      title: translate(lang, "projects.chatNotifyTitle", { project: doc.name }),
+      body: `${latest.authorName || latest.authorEmail}: ${latest.text.slice(0, 160)}`,
+      refId: doc.id,
+    });
+    changed = true;
+  }
+  if (changed) {
+    await repo.setMeta(
+      "notif:seenProjectNotes",
+      JSON.stringify([...seen].slice(-800)),
+    );
+    if (useSettingsStore.getState().settings.soundsEnabled) void playChime("reminder");
+  } else {
+    // Persist newly seen own notes as well (avoids rescanning every time).
+    await repo.setMeta(
+      "notif:seenProjectNotes",
+      JSON.stringify([...seen].slice(-800)),
+    );
+  }
+}
+
+async function fetchFreshDoc(
+  projectId: string,
+  fallback: SharedProjectDoc,
+): Promise<SharedProjectDoc> {
+  try {
+    const fresh = await getCollabProvider().fetchDoc(projectId);
+    return fresh ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 const docSubs = new Map<string, () => void>();
 let inboxUnsub: (() => void) | null = null;
 let inboxEmail: string | null = null;
@@ -111,6 +184,7 @@ async function refreshDoc(projectId: string): Promise<void> {
     const docs = upsertDoc(useCollabStore.getState().docs, fresh);
     useCollabStore.setState({ docs });
     void notifyNewInvites([fresh]);
+    void notifyNewChatNotes([fresh]);
   } catch {
     /* polling fallback will catch up */
   }
@@ -219,6 +293,7 @@ export const useCollabStore = create<CollabState>((set, get) => ({
       const docs = await getCollabProvider().listDocs();
       set({ docs, loaded: true, loading: false });
       await notifyNewInvites(docs);
+      await notifyNewChatNotes(docs);
       await syncSubscriptions(docs);
     } catch (err) {
       console.warn("Collab load failed", err);
@@ -332,8 +407,9 @@ export const useCollabStore = create<CollabState>((set, get) => ({
   async syncOwned(project, cards) {
     const doc = get().docs.find((d) => d.id === project.id);
     if (!doc) return;
+    const base = await fetchFreshDoc(project.id, doc);
     const next: SharedProjectDoc = {
-      ...doc,
+      ...base,
       name: project.name,
       description: project.description,
       color: project.color,
@@ -347,9 +423,63 @@ export const useCollabStore = create<CollabState>((set, get) => ({
   async saveCards(projectId, cards) {
     const doc = get().docs.find((d) => d.id === projectId);
     if (!doc) return;
+    const base = await fetchFreshDoc(projectId, doc);
     const next: SharedProjectDoc = {
-      ...doc,
+      ...base,
       cards: cards.filter((c) => c.projectId === projectId),
+      updatedAt: nowISO(),
+    };
+    await getCollabProvider().saveDoc(next);
+    set({ docs: upsertDoc(get().docs, next) });
+  },
+
+  async sendChatNote(projectId, text, color) {
+    const session = requireSession();
+    const content = text.trim();
+    if (!content) return;
+    const doc = get().docs.find((d) => d.id === projectId);
+    if (!doc) throw new CollabError("not_found");
+    const email = session.email.toLowerCase();
+    const allowed =
+      doc.ownerId === session.userId ||
+      doc.members.some(
+        (m) => m.email.toLowerCase() === email && m.status === "accepted",
+      );
+    if (!allowed) throw new CollabError("forbidden");
+    const base = await fetchFreshDoc(projectId, doc);
+    const note: ProjectChatNote = {
+      id: newId("pnote"),
+      authorId: session.userId,
+      authorName: session.username,
+      authorEmail: email,
+      text: content.slice(0, 1200),
+      color,
+      createdAt: nowISO(),
+    };
+    const next: SharedProjectDoc = {
+      ...base,
+      chat: [...(base.chat ?? []), note],
+      updatedAt: nowISO(),
+    };
+    await getCollabProvider().saveDoc(next);
+    set({ docs: upsertDoc(get().docs, next) });
+  },
+
+  async removeChatNote(projectId, noteId) {
+    const session = requireSession();
+    const doc = get().docs.find((d) => d.id === projectId);
+    if (!doc) return;
+    const email = session.email.toLowerCase();
+    const base = await fetchFreshDoc(projectId, doc);
+    const notes = base.chat ?? [];
+    const target = notes.find((n) => n.id === noteId);
+    if (!target) return;
+    const canDelete =
+      base.ownerId === session.userId || target.authorEmail.toLowerCase() === email;
+    if (!canDelete) throw new CollabError("forbidden");
+    const next: SharedProjectDoc = {
+      ...base,
+      chat: notes.filter((n) => n.id !== noteId),
       updatedAt: nowISO(),
     };
     await getCollabProvider().saveDoc(next);
